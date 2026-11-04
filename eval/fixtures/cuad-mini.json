@@ -1,0 +1,209 @@
+{
+  "version": "fixture",
+  "data": [
+    {
+      "title": "FICTIONAL-WIDGET-SUPPLY-AGREEMENT",
+      "paragraphs": [
+        {
+          "context": "This Supply Agreement is between Lumen Widget Co. and Harbor Sprocket LLC, two fictional companies. This Agreement shall be governed by the laws of the State of Delaware. The term of this Agreement is three years from the Effective Date. Supplier shall maintain commercial general liability insurance of at least one million dollars. Customer may audit Supplier records relating to this Agreement once per calendar year. Neither party may assign this Agreement without the prior written consent of the other party.",
+          "qas": [
+            {
+              "id": "FICTIONAL-WIDGET-SUPPLY-AGREEMENT__Governing Law",
+              "question": "Highlight the parts (if any) of this contract related to \"Governing Law\" that should be reviewed by a lawyer.",
+              "is_impossible": false,
+              "answers": [
+                {
+                  "text": "This Agreement shall be governed by the laws of the State of Delaware.",
+                  "answer_start": 100
+                }
+              ]
+            },
+            {
+              "id": "FICTIONAL-WIDGET-SUPPLY-AGREEMENT__Expiration Date",
+              "question": "Highlight the parts (if any) of this contract related to \"Expiration Date\" that should be reviewed by a lawyer.",
+              "is_impossible": false,
+              "answers": [
+                {
+                  "text": "The term of this Agreement is three years from the Effective Date.",
+                  "answer_start": 171
+                }
+              ]
+            },
+            {
+              "id": "FICTIONAL-WIDGET-SUPPLY-AGREEMENT__Renewal Term",
+              "question": "Highlight the parts (if any) of this contract related to \"Renewal Term\" that should be reviewed by a lawyer.",
+              "is_impossible": true,
+              "answers": []
+            },
+            {
+              "id": "FICTIONAL-WIDGET-SUPPLY-AGREEMENT__Notice Period To Terminate Renewal",
+              "question": "Highlight the parts (if any) of this contract related to \"Notice Period To Terminate Renewal\" that should be reviewed by a lawyer.",
+              "is_impossible": true,
+              "answers": []
+            },
+            {
+              "id": "FICTIONAL-WIDGET-SUPPLY-AGREEMENT__Termination For Convenience",
+              "question": "Highlight the parts (if any) of this contract related to \"Termination For Convenience\" that should be reviewed by a lawyer.",
+              "is_impossible": true,
+              "answers": []
+            },
+            {
+              "id": "FICTIONAL-WIDGET-SUPPLY-AGREEMENT__Non-Compete",
+              "question": "Highlight the parts (if any) of this contract related to \"Non-Compete\" that should be reviewed by a lawyer.",
+              "is_impossible": true,
+              "answers": []
+            },
+            {
+              "id": "FICTIONAL-WIDGET-SUPPLY-AGREEMENT__Exclusivity",
+              "question": "Highlight the parts (if any) of this contract related to \"Exclusivity\" that should be reviewed by a lawyer.",
+              "is_impossible": true,
+              "answers": []
+            },
+            {
+              "id": "FICTIONAL-WIDGET-SUPPLY-AGREEMENT__Anti-Assignment",
+              "question": "Highlight the parts (if any) of this contract related to \"Anti-Assignment\" that should be reviewed by a lawyer.",
+              "is_impossible": false,
+              "answers": [
+                {
+                  "text": "Neither party may assign this Agreement without the prior written consent of the other party.",
+                  "answer_start": 421
+                }
+              ]
+            },
+            {
+              "id": "FICTIONAL-WIDGET-SUPPLY-AGREEMENT__Cap On Liability",
+              "question": "Highlight the parts (if any) of this contract related to \"Cap On Liability\" that should be reviewed by a lawyer.",
+              "is_impossible": true,
+              "answers": []
+            },
+            {
+              "id": "FICTIONAL-WIDGET-SUPPLY-AGREEMENT__Ip Ownership Assignment",
+              "question": "Highlight the parts (if any) of this contract related to \"Ip Ownership Assignment\" that should be reviewed by a lawyer.",
+              "is_impossible": true,
+              "answers": []
+            },
+            {
+              "id": "FICTIONAL-WIDGET-SUPPLY-AGREEMENT__Audit Rights",
+              "question": "Highlight the parts (if any) of this contract related to \"Audit Rights\" that should be reviewed by a lawyer.",
+              "is_impossible": false,
+              "answers": [
+                {
+                  "text": "Customer may audit Supplier records relating to this Agreement once per calendar year.",
+                  "answer_start": 334
+                }
+              ]
+            },
+            {
+              "id": "FICTIONAL-WIDGET-SUPPLY-AGREEMENT__Insurance",
+              "question": "Highlight the parts (if any) of this contract related to \"Insurance\" that should be reviewed by a lawyer.",
+              "is_impossible": false,
+              "answers": [
+                {
+                  "text": "Supplier shall maintain commercial general liability insurance of at least one million dollars.",
+                  "answer_start": 238
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "FICTIONAL-SPROCKET-LICENSE",
+      "paragraphs": [
+        {
+          "context": "This License Agreement is between two fictional companies. This Agreement renews automatically for successive one year terms. Either party may stop renewal by giving sixty days written notice before the end of the term. Licensee shall not compete with Licensor in the sprocket market during the term.",
+          "qas": [
+            {
+              "id": "FICTIONAL-SPROCKET-LICENSE__Governing Law",
+              "question": "Highlight the parts (if any) of this contract related to \"Governing Law\" that should be reviewed by a lawyer.",
+              "is_impossible": true,
+              "answers": []
+            },
+            {
+              "id": "FICTIONAL-SPROCKET-LICENSE__Expiration Date",
+              "question": "Highlight the parts (if any) of this contract related to \"Expiration Date\" that should be reviewed by a lawyer.",
+              "is_impossible": true,
+              "answers": []
+            },
+            {
+              "id": "FICTIONAL-SPROCKET-LICENSE__Renewal Term",
+              "question": "Highlight the parts (if any) of this contract related to \"Renewal Term\" that should be reviewed by a lawyer.",
+              "is_impossible": false,
+              "answers": [
+                {
+                  "text": "This Agreement renews automatically for successive one year terms.",
+                  "answer_start": 59
+                }
+              ]
+            },
+            {
+              "id": "FICTIONAL-SPROCKET-LICENSE__Notice Period To Terminate Renewal",
+              "question": "Highlight the parts (if any) of this contract related to \"Notice Period To Terminate Renewal\" that should be reviewed by a lawyer.",
+              "is_impossible": false,
+              "answers": [
+                {
+                  "text": "Either party may stop renewal by giving sixty days written notice before the end of the term.",
+                  "answer_start": 126
+                }
+              ]
+            },
+            {
+              "id": "FICTIONAL-SPROCKET-LICENSE__Termination For Convenience",
+              "question": "Highlight the parts (if any) of this contract related to \"Termination For Convenience\" that should be reviewed by a lawyer.",
+              "is_impossible": true,
+              "answers": []
+            },
+            {
+              "id": "FICTIONAL-SPROCKET-LICENSE__Non-Compete",
+              "question": "Highlight the parts (if any) of this contract related to \"Non-Compete\" that should be reviewed by a lawyer.",
+              "is_impossible": false,
+              "answers": [
+                {
+                  "text": "Licensee shall not compete with Licensor in the sprocket market during the term.",
+                  "answer_start": 220
+                }
+              ]
+            },
+            {
+              "id": "FICTIONAL-SPROCKET-LICENSE__Exclusivity",
+              "question": "Highlight the parts (if any) of this contract related to \"Exclusivity\" that should be reviewed by a lawyer.",
+              "is_impossible": true,
+              "answers": []
+            },
+            {
+              "id": "FICTIONAL-SPROCKET-LICENSE__Anti-Assignment",
+              "question": "Highlight the parts (if any) of this contract related to \"Anti-Assignment\" that should be reviewed by a lawyer.",
+              "is_impossible": true,
+              "answers": []
+            },
+            {
+              "id": "FICTIONAL-SPROCKET-LICENSE__Cap On Liability",
+              "question": "Highlight the parts (if any) of this contract related to \"Cap On Liability\" that should be reviewed by a lawyer.",
+              "is_impossible": true,
+              "answers": []
+            },
+            {
+              "id": "FICTIONAL-SPROCKET-LICENSE__Ip Ownership Assignment",
+              "question": "Highlight the parts (if any) of this contract related to \"Ip Ownership Assignment\" that should be reviewed by a lawyer.",
+              "is_impossible": true,
+              "answers": []
+            },
+            {
+              "id": "FICTIONAL-SPROCKET-LICENSE__Audit Rights",
+              "question": "Highlight the parts (if any) of this contract related to \"Audit Rights\" that should be reviewed by a lawyer.",
+              "is_impossible": true,
+              "answers": []
+            },
+            {
+              "id": "FICTIONAL-SPROCKET-LICENSE__Insurance",
+              "question": "Highlight the parts (if any) of this contract related to \"Insurance\" that should be reviewed by a lawyer.",
+              "is_impossible": true,
+              "answers": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

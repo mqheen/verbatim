@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# allow the example env file
+!.env.example
+
+# CUAD data and eval outputs (large; download with the steps in README)
+/eval/data/
+/eval/results/
