@@ -1,8 +1,8 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { Download, FileJson, FileSpreadsheet, Printer } from "lucide-react";
+import { Popover } from "@/components/ui/Popover";
 import { useMemo, useState } from "react";
-import { Button } from "@/components/ui/Button";
 import { STATUS_LABELS } from "@/lib/display";
 import { countStatuses, matchCount, type StatusCounts, type StatusFilter } from "@/lib/summary";
 import { FilterBar, type ResultsView } from "./FilterBar";
@@ -22,8 +22,8 @@ export function ResultsSection({ session, fill }: { session: ReviewSession; fill
   const [view, setView] = useState<ResultsView>("table");
 
   const model = useMemo(
-    () => buildGridModel(results, items, filter, query, selected, session.setSelected, session.files),
-    [results, items, filter, query, selected, session.setSelected, session.files],
+    () => buildGridModel(results, items, filter, query, selected, session.setSelected, session.files, { cancel: session.cancel, retry: session.retry }),
+    [results, items, filter, query, selected, session.setSelected, session.files, session.cancel, session.retry],
   );
   const reviews = useMemo(() => Object.values(results).flatMap((r) => (r.state === "done" ? [r.review] : [])), [results]);
   const counts = useMemo(
@@ -46,9 +46,38 @@ export function ResultsSection({ session, fill }: { session: ReviewSession; fill
         <h2 id="results-title" className="font-serif text-xl font-medium">
           Results
         </h2>
-        <Button size="sm" onClick={session.exportCsv}>
-          <Download className="h-3.5 w-3.5" aria-hidden /> Export CSV
-        </Button>
+        <Popover
+          label={
+            <>
+              <Download className="h-3.5 w-3.5" aria-hidden /> Export
+            </>
+          }
+          buttonProps={{ size: "sm", "aria-label": "Export results" }}
+          panelClassName="w-60"
+        >
+          {(close) => (
+            <ul className="text-sm">
+              {[
+                { icon: FileSpreadsheet, label: "CSV (spreadsheet)", run: session.exportCsv },
+                { icon: FileJson, label: "JSON (full results)", run: session.exportJson },
+                { icon: Printer, label: "Printable report", run: session.printReport },
+              ].map(({ icon: Icon, label, run }) => (
+                <li key={label}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left hover:bg-surface-2"
+                    onClick={() => {
+                      close();
+                      run();
+                    }}
+                  >
+                    <Icon className="h-4 w-4 text-ink-muted" aria-hidden /> {label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Popover>
       </div>
 
       <div className="mt-3">

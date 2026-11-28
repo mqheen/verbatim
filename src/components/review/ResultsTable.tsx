@@ -65,7 +65,7 @@ export function ResultsTable({ model, fill = false }: { model: GridModel; fill?:
                   })
                 ) : (
                   <td colSpan={Math.max(cols.length, 1)} className="border-b border-line px-3 py-3 align-top">
-                    <RunRowStatus result={r} file={model.fileFor(name)} />
+                    <RunRowStatus result={r} file={model.fileFor(name)} onCancel={() => model.actions.cancel(name)} onRetry={() => model.actions.retry(name)} />
                   </td>
                 )}
               </tr>

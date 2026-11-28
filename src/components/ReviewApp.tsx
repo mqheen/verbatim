@@ -12,10 +12,12 @@ import { useHotkey } from "@/components/onboarding/useHotkey";
 import { useTips } from "@/components/onboarding/useTips";
 import { ToastProvider, useToast } from "@/components/ui/Toast";
 import { useMediaQuery } from "@/components/ui/useMediaQuery";
+import { usageBreakdown } from "@/lib/run-status";
 import { HeaderStatus } from "@/components/workspace/HeaderStatus";
 import { Workspace } from "@/components/workspace/Workspace";
 import { ChecklistPanel } from "./review/ChecklistPanel";
 import { DetailPanel } from "./review/DetailPanel";
+import { PrintReport } from "./review/PrintReport";
 import { ResultsSection } from "./review/ResultsSection";
 import { UploadPanel } from "./review/UploadPanel";
 import { useReviewSession, type Selected } from "./review/useReviewSession";
@@ -42,7 +44,7 @@ function ShareLinkLoader({ onLoad }: { onLoad: (c: import("@/lib/types").Checkli
 
 // The page shell. Before any run it shows the landing page (hero, setup,
 // explainer). Once results exist it switches to the three-zone workspace.
-export default function ReviewApp() {
+function ReviewAppInner() {
   const session = useReviewSession();
   const tips = useTips();
   const wide = useMediaQuery("(min-width: 1024px)", true);
@@ -78,15 +80,15 @@ export default function ReviewApp() {
     ) : null;
 
   return (
-    <ToastProvider>
+    <>
       <ShareLinkLoader onLoad={session.replaceChecklist} />
       <AppHeader
-        status={<HeaderStatus summary={session.runSummary} mock={session.mock} />}
+        status={<HeaderStatus summary={session.runSummary} mock={session.mock} breakdown={usageBreakdown(Object.entries(results))} />}
         help={<HelpMenu onShortcuts={() => setShortcutsOpen(true)} onResetTips={tips.reset} />}
       />
 
       {hasResults ? (
-        <main className="flex-1">
+        <main className="flex-1 print:hidden">
           <Workspace
             setup={
               <>
@@ -99,7 +101,7 @@ export default function ReviewApp() {
           />
         </main>
       ) : (
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 sm:px-6">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 sm:px-6 print:hidden">
           <Hero session={view} />
           <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
             <ChecklistPanel session={view} />
@@ -110,7 +112,18 @@ export default function ReviewApp() {
       )}
 
       {tips.showCellHint && hasFound && !selected && <FirstHint onClose={tips.dismiss} />}
+      <div className="print-report-root">
+        <PrintReport report={session.report} />
+      </div>
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+    </>
+  );
+}
+
+export default function ReviewApp() {
+  return (
+    <ToastProvider>
+      <ReviewAppInner />
     </ToastProvider>
   );
 }

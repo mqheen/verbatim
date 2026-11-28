@@ -1,9 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useToast } from "@/components/ui/Toast";
 import { cloneTemplate, slug } from "@/lib/checklist-edit";
 import { insertAt, moveItem as moveIn, setGuidance } from "@/lib/checklist-io";
 import { buildCsv, nothingInDocument } from "@/lib/display";
+import { isBusy, startable, type JobState } from "@/lib/queue";
+import { buildReport, reportToJson } from "@/lib/report";
+import { validateFiles } from "@/lib/upload";
 import { readReviewStream } from "@/lib/review-client";
 import { summarizeRun } from "@/lib/run-status";
 import type { Stage } from "@/lib/stages";
@@ -12,6 +16,7 @@ import type { Checklist, ChecklistItem, DocumentReview } from "@/lib/types";
 
 export type FileResult =
   | { state: "waiting" }
+  | { state: "cancelled" }
   | { state: "running"; stage: Stage; mock: boolean }
   | { state: "done"; review: DocumentReview; pages: string[] }
   | { state: "error"; error: string };
@@ -33,6 +38,7 @@ export function useReviewSession() {
   const [results, setResults] = useState<Record<string, FileResult>>({});
   const [running, setRunning] = useState(false);
   const [selected, setSelected] = useState<Selected | null>(null);
+  const toast = useToast();
   const [mock, setMock] = useState(false);
   const [loadingSample, setLoadingSample] = useState<string | null>(null);
   const [sampleError, setSampleError] = useState<string | null>(null);
@@ -55,12 +61,6 @@ export function useReviewSession() {
       }
     }
   }
-  function setFiles(list: File[]) {
-    setFilesRaw(list);
-    setInspections({});
-    void inspectFiles(list);
-  }
-
   function replaceChecklist(c: Checklist) {
     setChecklist(c);
   }
@@ -120,33 +120,130 @@ export function useReviewSession() {
     return runWith(files, checklist);
   }
 
-  async function runWith(files: File[], checklist: Checklist) {
-    if (files.length === 0 || checklist.items.length === 0) return;
-    setRunning(true);
-    setSelected(null);
-    const fresh: Record<string, FileResult> = {};
-    for (const f of files) fresh[f.name] = { state: "waiting" };
-    setResults(fresh);
+  // Reviews run at most two at a time (src/lib/queue.ts). The job table lives
+  // in a ref because the scheduler runs outside of rendering: each finished,
+  // failed or cancelled review frees a slot and starts the next waiting one.
+  const jobs = useRef({
+    status: new Map<string, JobState>(),
+    files: new Map<string, File>(),
+    controllers: new Map<string, AbortController>(),
+    checklist: null as Checklist | null,
+  });
 
-    // One file at a time, so results fill in as they finish.
-    for (const f of files) {
-      setResults((r) => ({ ...r, [f.name]: { state: "running", stage: "extracting", mock: false } }));
-      try {
-        const body = new FormData();
-        body.append("file", f);
-        body.append("checklist", JSON.stringify(checklist));
-        const res = await fetch("/api/review", { method: "POST", body });
-        const data = await readReviewStream(res, (stage, isMock) => {
-          setMock(isMock);
-          setResults((r) => ({ ...r, [f.name]: { state: "running", stage, mock: isMock } }));
-        });
-        setMock(data.mock);
-        setResults((r) => ({ ...r, [f.name]: { state: "done", review: data.review, pages: data.pages } }));
-      } catch (err) {
-        setResults((r) => ({ ...r, [f.name]: { state: "error", error: err instanceof Error ? err.message : String(err) } }));
+  function pump() {
+    const j = jobs.current;
+    const names = [...j.status.keys()];
+    for (const i of startable(names.map((n) => j.status.get(n)!))) void startJob(names[i]);
+    setRunning(isBusy([...j.status.values()]));
+  }
+
+  async function startJob(name: string) {
+    const j = jobs.current;
+    const file = j.files.get(name);
+    const list = j.checklist;
+    if (!file || !list) return;
+    j.status.set(name, "running");
+    const ctl = new AbortController();
+    j.controllers.set(name, ctl);
+    setResults((r) => ({ ...r, [name]: { state: "running", stage: "extracting", mock: false } }));
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      body.append("checklist", JSON.stringify(list));
+      const res = await fetch("/api/review", { method: "POST", body, signal: ctl.signal });
+      const data = await readReviewStream(res, (stage, isMock) => {
+        setMock(isMock);
+        setResults((r) => ({ ...r, [name]: { state: "running", stage, mock: isMock } }));
+      });
+      setMock(data.mock);
+      j.status.set(name, "done");
+      setResults((r) => ({ ...r, [name]: { state: "done", review: data.review, pages: data.pages } }));
+    } catch (err) {
+      if (ctl.signal.aborted) {
+        j.status.set(name, "cancelled");
+        setResults((r) => ({ ...r, [name]: { state: "cancelled" } }));
+      } else {
+        const message = err instanceof Error ? err.message : String(err);
+        j.status.set(name, "error");
+        setResults((r) => ({ ...r, [name]: { state: "error", error: message } }));
+        toast({ title: `Could not review ${name}`, description: message, tone: "error", action: { label: "Retry", onClick: () => retry(name) } });
+      }
+    } finally {
+      j.controllers.delete(name);
+      pump();
+      const states = [...j.status.values()];
+      if (!isBusy(states)) {
+        const n = (s: JobState) => states.filter((x) => x === s).length;
+        const parts = [`${n("done")} reviewed`];
+        if (n("error")) parts.push(`${n("error")} failed`);
+        if (n("cancelled")) parts.push(`${n("cancelled")} cancelled`);
+        toast({ title: "Run finished", description: parts.join(", "), tone: n("error") ? "info" : "success" });
       }
     }
-    setRunning(false);
+  }
+
+  async function runWith(list: File[], checklist: Checklist) {
+    if (list.length === 0 || checklist.items.length === 0 || isBusy([...jobs.current.status.values()])) return;
+    const j = jobs.current;
+    j.status.clear();
+    j.files.clear();
+    j.checklist = checklist;
+    const fresh: Record<string, FileResult> = {};
+    for (const f of list) {
+      j.status.set(f.name, "waiting");
+      j.files.set(f.name, f);
+      fresh[f.name] = { state: "waiting" };
+    }
+    setSelected(null);
+    setResults(fresh);
+    pump();
+  }
+
+  // Stop one document. A running review is aborted, which also stops the
+  // request to the model. A waiting one simply never starts.
+  function cancel(name: string) {
+    const j = jobs.current;
+    const st = j.status.get(name);
+    if (st === "running") j.controllers.get(name)?.abort();
+    else if (st === "waiting") {
+      j.status.set(name, "cancelled");
+      setResults((r) => ({ ...r, [name]: { state: "cancelled" } }));
+      pump();
+    }
+  }
+
+  function cancelAll() {
+    for (const name of [...jobs.current.status.keys()]) cancel(name);
+  }
+
+  // Run a failed or cancelled document again. The others are not touched.
+  function retry(name: string) {
+    const j = jobs.current;
+    const st = j.status.get(name);
+    if (st !== "error" && st !== "cancelled") return;
+    j.status.set(name, "waiting");
+    setResults((r) => ({ ...r, [name]: { state: "waiting" } }));
+    pump();
+  }
+
+  // Add chosen or dropped files. Anything refused is explained in a toast.
+  function addFiles(incoming: File[]) {
+    const { accepted, rejected } = validateFiles(files, incoming);
+    if (rejected.length > 0) {
+      toast({
+        title: rejected.length === 1 ? `Could not add ${rejected[0].name}` : `Could not add ${rejected.length} files`,
+        description: rejected.length === 1 ? rejected[0].reason : rejected.map((r) => `${r.name}: ${r.reason}`).join(" "),
+        tone: "error",
+        durationMs: 9000,
+      });
+    }
+    if (accepted.length > 0) {
+      setFilesRaw((f) => [...f, ...accepted]);
+      void inspectFiles(accepted);
+    }
+  }
+  function removeFile(name: string) {
+    setFilesRaw((f) => f.filter((x) => x.name !== name));
   }
 
   const totals = useMemo(() => {
@@ -171,17 +268,32 @@ export function useReviewSession() {
     return { cost, priced, tokens, ms, found, unsupported };
   }, [results]);
 
-  function exportCsv() {
-    const csv = buildCsv(
-      items,
-      Object.entries(results).map(([name, r]) => [name, r.state === "done" ? r.review : null]),
-    );
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  function download(name: string, text: string, type: string) {
+    const url = URL.createObjectURL(new Blob([text], { type }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "verbatim-results.csv";
+    a.download = name;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  const doneReviews = () => Object.entries(results).map(([name, r]): [string, DocumentReview | null] => [name, r.state === "done" ? r.review : null]);
+
+  function exportCsv() {
+    download("verbatim-results.csv", buildCsv(items, doneReviews()), "text/csv");
+    toast({ title: "CSV downloaded", tone: "success" });
+  }
+  function exportJson() {
+    const now = new Date();
+    download("verbatim-results.json", reportToJson(buildReport(checklist.name, items, doneReviews(), now), now), "application/json");
+    toast({ title: "JSON downloaded", tone: "success" });
+  }
+  const report = useMemo(
+    () => buildReport(checklist.name, items, Object.entries(results).map(([name, r]): [string, DocumentReview | null] => [name, r.state === "done" ? r.review : null])),
+    [checklist.name, items, results],
+  );
+  function printReport() {
+    window.print();
   }
 
   const runSummary = useMemo(() => summarizeRun(Object.values(results)), [results]);
@@ -200,7 +312,14 @@ export function useReviewSession() {
     checklist,
     items,
     files,
-    setFiles,
+    addFiles,
+    removeFile,
+    cancel,
+    cancelAll,
+    retry,
+    report,
+    exportJson,
+    printReport,
     inspections,
     replaceChecklist,
     moveItem,

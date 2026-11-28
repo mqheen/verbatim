@@ -101,6 +101,41 @@ const scenarios = {
     await page.getByText(/looks like a privacy policy/).waitFor({ timeout: 15000 });
     await page.waitForTimeout(300);
   },
+  async batch(page) {
+    // Five documents with one simulated failure. Files are named for the mock hooks.
+    await page.goto(BASE + "/");
+    const names = ["lease-a.pdf", "lease-b.pdf", "fail-me.pdf", "lease-d.pdf", "lease-e.pdf"];
+    const buf = (await import("node:fs")).readFileSync("samples/sample-services-agreement.pdf");
+    await page.locator("input[accept=\"application/pdf\"]").setInputFiles(names.map((name) => ({ name, mimeType: "application/pdf", buffer: buf })));
+    await page.getByText("5 pages", { exact: false }).first().waitFor({ timeout: 1000 }).catch(() => {});
+    await page.getByRole("button", { name: /^Review 5 documents/ }).click();
+    await page.locator("[data-cell-status=found]").first().waitFor({ timeout: 40000 });
+    await page.getByRole("button", { name: "Retry" }).first().waitFor({ timeout: 40000 });
+    await page.waitForTimeout(600);
+  },
+  async cancel(page) {
+    await page.goto(BASE + "/");
+    const buf = (await import("node:fs")).readFileSync("samples/sample-services-agreement.pdf");
+    await page.locator("input[accept=\"application/pdf\"]").setInputFiles(["a.pdf", "b.pdf", "c.pdf"].map((name) => ({ name, mimeType: "application/pdf", buffer: buf })));
+    await page.getByRole("button", { name: /^Review 3 documents/ }).click();
+    await page.getByRole("button", { name: "Cancel" }).first().waitFor({ timeout: 15000 });
+    await page.waitForTimeout(500);
+  },
+  async cost(page) {
+    await scenarios.batch(page);
+    await page.getByRole("button", { name: /Show breakdown/ }).click().catch(() => {});
+    await page.waitForTimeout(300);
+  },
+  async exportmenu(page) {
+    await scenarios.results(page);
+    await page.getByRole("button", { name: "Export results" }).click();
+    await page.waitForTimeout(300);
+  },
+  async print(page) {
+    await scenarios.results(page);
+    await page.emulateMedia({ media: "print" });
+    await page.waitForTimeout(300);
+  },
 };
 
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(scenarios);

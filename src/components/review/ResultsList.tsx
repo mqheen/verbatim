@@ -38,7 +38,7 @@ export function ResultsList({ model }: { model: GridModel }) {
             </ol>
           ) : (
             <div className="mt-2">
-              <RunRowStatus result={r} file={model.fileFor(name)} />
+              <RunRowStatus result={r} file={model.fileFor(name)} onCancel={() => model.actions.cancel(name)} onRetry={() => model.actions.retry(name)} />
             </div>
           )}
         </Card>

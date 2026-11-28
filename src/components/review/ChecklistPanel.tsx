@@ -271,10 +271,10 @@ export function ChecklistPanel({ session }: { session: ReviewSession }) {
             <Button size="sm" onClick={() => importRef.current?.click()} disabled={running}>
               <Upload className="h-3.5 w-3.5" aria-hidden /> Import
             </Button>
-            <Button size="sm" onClick={exportJson}>
+            <Button size="sm" onClick={exportJson} aria-label="Export checklist as JSON">
               <Download className="h-3.5 w-3.5" aria-hidden /> Export
             </Button>
-            <Button size="sm" onClick={share}>
+            <Button size="sm" onClick={share} aria-label="Copy a share link for this checklist">
               <Link2 className="h-3.5 w-3.5" aria-hidden /> Share link
             </Button>
             <input

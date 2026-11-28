@@ -15,6 +15,12 @@ export interface GridModel {
   open: (row: number, col: number) => void;
   anchor: { row: number; col: number } | null; // first verified cell, for the tip
   fileFor: (name: string) => File | undefined; // the uploaded file, for the reading state
+  actions: RunActions;
+}
+
+export interface RunActions {
+  cancel: (name: string) => void;
+  retry: (name: string) => void;
 }
 
 export function buildGridModel(
@@ -25,6 +31,7 @@ export function buildGridModel(
   selected: Selected | null,
   onSelect: (s: Selected) => void,
   files: File[] = [],
+  actions: RunActions = { cancel: () => {}, retry: () => {} },
 ): GridModel {
   const docs = Object.entries(results);
   const reviews = docs.flatMap(([, r]) => (r.state === "done" ? [r.review] : []));
@@ -56,5 +63,6 @@ export function buildGridModel(
     open: (row, col) => onSelect({ file: docs[row][0], itemId: cols[col].id }),
     anchor,
     fileFor: (name) => files.find((f) => f.name === name),
+    actions,
   };
 }

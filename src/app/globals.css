@@ -272,3 +272,24 @@ body {
 @media (prefers-reduced-motion: no-preference) {
   .spider-walking .spider-legs { animation: spider-legs 180ms ease-in-out infinite alternate; transform-origin: 12px 12px; }
 }
+
+/* Printable report. Hidden on screen. When printing, only the report shows,
+   in plain black on white whatever the theme, so it saves paper and reads well. */
+.print-report { display: none; }
+@media print {
+  @page { margin: 18mm 16mm; }
+  body { background: #fff !important; }
+  .print-report { display: block; color: #1c1a17; background: #fff; font-family: Georgia, "Times New Roman", serif; font-size: 11pt; line-height: 1.45; }
+  .print-report h1 { font-size: 20pt; margin: 0 0 4pt; }
+  .print-report h2 { font-size: 14pt; margin: 18pt 0 2pt; break-after: avoid; }
+  .print-report .meta { color: #55504a; font-size: 10pt; margin: 0 0 6pt; }
+  .print-report .note { border: 1px solid #1c1a17; padding: 6pt 8pt; font-size: 10pt; margin: 8pt 0 0; }
+  .print-report ol { list-style: none; padding: 0; margin: 8pt 0 0; }
+  .print-report .answer { break-inside: avoid; border-top: 1px solid #c9c3ba; padding: 6pt 0; }
+  .print-report .q { font-weight: bold; margin: 0; }
+  .print-report .status { font-size: 10pt; margin: 1pt 0 2pt; }
+  .print-report blockquote { margin: 3pt 0 3pt 10pt; padding-left: 8pt; border-left: 2pt solid #1c1a17; }
+  .print-report .page { font-size: 9pt; color: #55504a; }
+  .print-report .expl, .print-report .rejected { font-size: 10pt; margin: 2pt 0; color: #55504a; }
+  .print-report .rejected { text-decoration: none; }
+}

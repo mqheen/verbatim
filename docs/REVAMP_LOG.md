@@ -154,3 +154,16 @@ Screenshots: working shots go to `docs/screenshots/work/` (gitignored). A few fi
 - **Also:** the page count (or "no text") now shows next to each chosen file. That covers part of Phase 8.
 - **Fixed from looking:** the guidance button and its textarea had the same accessible name. The button now says "Add guidance for question N".
 - **Check:** the guess is keyword based and can be unsure, in which case it says nothing. An edited template keeps its id (so a lightly edited Contracts checklist still gets the contracts hint).
+
+### Phase 8: Running and exporting (done)
+
+- **Upload:** the whole Documents card is a drop zone (highlights while you drag over it). Files are checked before anything is sent (`src/lib/upload.ts`, tested): PDF only, not empty, up to 20 MB, no duplicate names, up to 20 files. Each refusal is a toast with a plain reason, and the good files are still added. Files can be removed one by one. The page count (from the free `/api/inspect` route) shows next to each file before you run. Verified with real synthetic drop events: a PDF is added and a .txt is refused with a toast.
+- **Concurrency:** up to 2 documents at a time (`src/lib/queue.ts`, tested). A finished, failed or cancelled document frees its slot. A failed document never blocks the others.
+- **Per document:** status in its row, a Cancel button (waiting or running) and Retry or "Run again" (failed or cancelled). Cancelling a running review aborts the request, and the server passes the abort through to the model call (Phase 6). Retry uses the checklist the run started with, so the columns still match.
+- **Cost:** the header cost is a button that opens a breakdown by document (input tokens, output tokens, cost, time). In mock mode it says there are no model calls instead of showing zeros as if they were costs.
+- **Exports** (one "Export" menu): CSV (existing), JSON with the full results, and a printable report (a print stylesheet; the report is hidden on screen). Both new exports come from one function (`src/lib/report.ts`, tested) that never includes the explanation of a thrown-out answer, and labels its quotes "rejected". The report has each question, its verified quotes with page numbers, a "Not legal advice" note, and the date. It prints black on white in either theme.
+- **Toasts:** run finished (with counts), a failed document (with Retry), refused uploads, CSV and JSON downloaded, checklist actions.
+- **Looked at:** a 5-document batch in mock mode with one simulated failure (a file named with "fail"), cancel while waiting, the cost popover, the export menu, and the print view, at 1440 and 390 in light and dark.
+- **Bug found and fixed from looking:** the Next dev overlay showed "1 Issue". This Next version rejects `new Date()` during render, and I had put one in the report memo. The date is now read only when you print (the `beforeprint` event) or export.
+- **Skipped:** results are still keyed by file name, so two files with the same name can't be added (the upload check refuses the second with a message) instead of keying by id.
+- **Check:** one run during testing showed an extra "network error" on one document; after the date bug was fixed, repeated 5-document runs had no extra failures. If you ever see one, it is the real error text from the browser.

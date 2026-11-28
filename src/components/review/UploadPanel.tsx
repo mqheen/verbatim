@@ -1,26 +1,55 @@
 "use client";
 
-import { FileText, Upload } from "lucide-react";
+import { FileText, Upload, X } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { cn } from "@/components/ui/cn";
 import { checklistMismatch } from "@/lib/doc-type";
 import { SAMPLES } from "@/lib/samples";
 import type { ReviewSession } from "./useReviewSession";
 
 export function UploadPanel({ session }: { session: ReviewSession }) {
   const { files, running, loadingSample, items, inspections, checklist } = session;
+  const [dragging, setDragging] = useState(false);
   const hints = files.flatMap((f) => {
     const i = inspections[f.name];
     const m = i?.state === "ok" ? checklistMismatch(checklist.id, i.docType, f.name) : null;
     return m ? [m] : [];
   });
   return (
-    <Card className="p-4">
+    <Card
+      className={cn("relative p-4 transition-colors", dragging && "border-verified bg-verified-soft")}
+      onDragOver={(e) => {
+        if (running || !e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        if (!running) session.addFiles(Array.from(e.dataTransfer.files));
+      }}
+    >
       <CardHeader eyebrow="Step 2" title="Documents" />
       <label className="mt-3 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line-strong bg-paper px-4 py-8 text-center text-sm text-ink-muted transition-colors hover:bg-surface-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus">
         <Upload className="h-5 w-5" aria-hidden />
-        <span>Choose PDFs (text-based, up to 20 MB each)</span>
-        <input type="file" accept="application/pdf" multiple className="sr-only" disabled={running} onChange={(e) => session.setFiles(Array.from(e.target.files ?? []))} />
+        <span>{dragging ? "Drop to add" : "Drop PDFs here, or choose files"}</span>
+        <span className="text-xs">Text-based PDFs, up to 20 MB each</span>
+        <input
+          type="file"
+          accept="application/pdf"
+          multiple
+          className="sr-only"
+          disabled={running}
+          onChange={(e) => {
+            session.addFiles(Array.from(e.target.files ?? []));
+            e.target.value = "";
+          }}
+        />
       </label>
       <div className="mt-3 flex flex-wrap gap-2">
         {SAMPLES.map((s) => (
@@ -41,6 +70,9 @@ export function UploadPanel({ session }: { session: ReviewSession }) {
                 <span className="ml-auto shrink-0 text-xs text-ink-muted tabular-nums">
                   {!i ? "Reading..." : i.state === "ok" ? (i.hasText ? `${i.pageCount} page${i.pageCount === 1 ? "" : "s"}` : `${i.pageCount} pages, no text`) : "Can't read"}
                 </span>
+                <button type="button" onClick={() => session.removeFile(f.name)} disabled={running} aria-label={`Remove ${f.name}`} className="shrink-0 rounded p-0.5 text-ink-muted hover:bg-surface-2 hover:text-ink disabled:opacity-40">
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
               </li>
             );
           })}

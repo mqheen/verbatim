@@ -52,3 +52,21 @@ export function formatCost(costUsd: number | null): string {
   if (costUsd === 0) return "$0.00";
   return costUsd < 0.01 ? `$${costUsd.toFixed(4)}` : `$${costUsd.toFixed(2)}`;
 }
+
+export interface UsageRow {
+  name: string;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number | null;
+  latencyMs: number;
+}
+
+// One row per finished document, for the cost popover. Only finished
+// documents have usage, so only they appear.
+export function usageBreakdown(results: [name: string, result: RunState][]): UsageRow[] {
+  return results.flatMap(([name, r]) => {
+    if (r.state !== "done") return [];
+    const u = r.review.usage;
+    return [{ name, inputTokens: u.inputTokens, outputTokens: u.outputTokens, costUsd: u.costUsd, latencyMs: u.latencyMs }];
+  });
+}
