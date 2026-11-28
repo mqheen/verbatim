@@ -19,6 +19,7 @@ export function TemplateGallery({
   onPickTemplate,
   onPickSaved,
   onDeleteSaved,
+  where = "this browser",
 }: {
   open: boolean;
   onClose: () => void;
@@ -27,6 +28,7 @@ export function TemplateGallery({
   onPickTemplate: (id: string) => void;
   onPickSaved: (c: Checklist) => void;
   onDeleteSaved: (name: string) => void;
+  where?: string;
 }) {
   return (
     <Dialog open={open} onClose={onClose} title="Choose a checklist" description="Start from a template, then edit it however you like." className="w-[min(94vw,44rem)]">
@@ -62,7 +64,7 @@ export function TemplateGallery({
 
       <h3 className="mt-5 text-sm font-medium">Your saved checklists</h3>
       {saved.length === 0 ? (
-        <p className="mt-1 text-sm text-ink-muted">Nothing saved yet. Edit a checklist and use Save to keep it on this device.</p>
+        <p className="mt-1 text-sm text-ink-muted">Nothing saved yet. Edit a checklist and use Save to keep it in {where}.</p>
       ) : (
         <ul className="mt-2 divide-y divide-line rounded-md border border-line">
           {saved.map((c) => (

@@ -15,6 +15,7 @@ export function MoreMenu({
   onClearSession,
   canClear,
   hasViewer,
+  onShare,
 }: {
   options: ViewOptions;
   onReplay: () => void;
@@ -24,6 +25,7 @@ export function MoreMenu({
   onClearSession: () => void;
   canClear: boolean;
   hasViewer: boolean;
+  onShare?: () => void; // only for a saved review
 }) {
   const toggles: { key: string; label: string; on: boolean; set: (v: boolean) => void; viewer?: boolean }[] = [
     { key: "search", label: "Search answers", on: options.searchOpen, set: options.setSearchOpen },
@@ -73,6 +75,11 @@ export function MoreMenu({
           <button type="button" role="menuitem" className={item} disabled={!canCite} onClick={() => (close(), onCopyCitation())}>
             Copy a citation for this answer
           </button>
+          {onShare && (
+            <button type="button" role="menuitem" className={item} onClick={() => (close(), onShare())}>
+              Share this review
+            </button>
+          )}
           {canClear && (
             <button type="button" role="menuitem" className={item} onClick={() => (close(), onClearSession())}>
               Clear the saved session

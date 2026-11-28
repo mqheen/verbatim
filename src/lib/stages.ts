@@ -8,7 +8,7 @@ export type Stage = "extracting" | "waiting" | "checking";
 
 export type ReviewEvent =
   | { type: "stage"; stage: Stage; mock?: boolean }
-  | { type: "done"; review: DocumentReview; pages: string[]; mock: boolean; documentId?: string } // documentId: the saved copy, for signed-in reviews
+  | { type: "done"; review: DocumentReview; pages: string[]; mock: boolean; documentId?: string; reviewId?: string } // documentId: the saved copy, for signed-in reviews
   | { type: "error"; error: string };
 
 const ORDER: Stage[] = ["extracting", "waiting", "checking"];

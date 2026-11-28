@@ -1,47 +1,23 @@
 "use client";
 
 import { ChevronDown, ChevronUp, Download, GripVertical, LayoutGrid, Link2, MessageSquarePlus, Plus, Save, Upload, X } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { cn } from "@/components/ui/cn";
 import { useToast } from "@/components/ui/Toast";
-import { exportChecklist, encodeShare, LIMIT_MESSAGE, parseChecklistJson, removeSaved, upsertSaved } from "@/lib/checklist-io";
+import { exportChecklist, encodeShare, LIMIT_MESSAGE, parseChecklistJson } from "@/lib/checklist-io";
 import { MAX_ITEMS, slug } from "@/lib/checklist-edit";
-import { loadSaved, storeSaved } from "@/lib/saved-checklists";
-import type { Checklist } from "@/lib/types";
 import { TemplateGallery } from "./TemplateGallery";
 import type { ReviewSession } from "./useReviewSession";
+import { useSavedChecklists } from "./useSavedChecklists";
 
 const input = "min-w-0 flex-1 rounded-md border border-line bg-paper px-2.5 py-1.5 text-sm text-ink placeholder:text-ink-faint disabled:opacity-60";
-
-// Saved checklists, read from this browser after hydration.
-const EMPTY: Checklist[] = [];
-let savedCache: Checklist[] | null = null;
-const listeners = new Set<() => void>();
-function getSaved() {
-  return (savedCache ??= loadSaved());
-}
-function setSaved(next: Checklist[]) {
-  savedCache = next;
-  storeSaved(next);
-  listeners.forEach((l) => l());
-}
-function useSaved() {
-  return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb);
-      return () => listeners.delete(cb);
-    },
-    getSaved,
-    () => EMPTY,
-  );
-}
 
 export function ChecklistPanel({ session }: { session: ReviewSession }) {
   const { checklist, items, running } = session;
   const toast = useToast();
-  const saved = useSaved();
+  const store = useSavedChecklists();
   const [newQuestion, setNewQuestion] = useState("");
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [saving, setSaving] = useState<string | null>(null); // the name being typed, or null
@@ -83,12 +59,12 @@ export function ChecklistPanel({ session }: { session: ReviewSession }) {
     refocus.current = to;
   }
 
-  function save() {
+  async function save() {
     const name = (saving ?? "").trim();
     if (!name) return;
-    setSaved(upsertSaved(getSaved(), { ...checklist, name }));
+    const ok = await store.save({ ...checklist, name });
     setSaving(null);
-    toast({ title: "Checklist saved", description: `"${name}" is saved in this browser.`, tone: "success" });
+    toast(ok ? { title: "Checklist saved", description: `"${name}" is saved in ${store.where}.`, tone: "success" } : { title: "Could not save the checklist", description: "Try again.", tone: "error" });
   }
 
   function exportJson() {
@@ -299,10 +275,11 @@ export function ChecklistPanel({ session }: { session: ReviewSession }) {
         open={galleryOpen}
         onClose={() => setGalleryOpen(false)}
         currentId={checklist.id}
-        saved={saved}
+        saved={store.saved}
+        where={store.where}
         onPickTemplate={session.chooseTemplate}
         onPickSaved={session.replaceChecklist}
-        onDeleteSaved={(name) => setSaved(removeSaved(getSaved(), name))}
+        onDeleteSaved={(name) => void store.remove(name)}
       />
     </Card>
   );

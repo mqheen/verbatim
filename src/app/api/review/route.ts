@@ -190,7 +190,7 @@ export async function POST(req: Request) {
             documentId = source.documentId;
             if (usageId) await linkUsage(usageId, documentId);
           }
-          send({ type: "done", review, pages, mock, documentId });
+          send({ type: "done", review, pages, mock, documentId, reviewId: documentId ? (reviewId ?? undefined) : undefined });
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           // A call that failed before reaching the model costs nothing and is released. One that

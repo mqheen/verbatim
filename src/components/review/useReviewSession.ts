@@ -262,6 +262,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
   // The saved copy of each document (by file name), for asking new questions without re-uploading.
   const docIds = useRef(new Map<string, string>(initial ? initial.documents.map((d) => [d.fileName, d.id]) : []));
   const reviewIdRef = useRef<string | null>(initial?.reviewId ?? null);
+  const [savedReviewId, setSavedReviewId] = useState<string | null>(initial?.reviewId ?? null); // the saved review on screen, for sharing
 
   function pump() {
     const j = jobs.current;
@@ -299,6 +300,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
       });
       setMock(data.mock);
       if (data.documentId) docIds.current.set(name, data.documentId);
+      if (data.reviewId) setSavedReviewId((cur) => cur ?? data.reviewId ?? null);
       j.status.set(name, "done");
       marks.push({ stage: "done", t: performance.now() });
       const timings = stageTimings(startedAt, marks);
@@ -341,6 +343,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
     // Signed in: the review is saved as it goes, so start it now. Each document adds itself to it.
     docIds.current.clear();
     reviewIdRef.current = null;
+    setSavedReviewId(null);
     if (!samplesOnlyRef.current && auth.user) {
       const res = await fetch("/api/reviews", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: defaultTitle(list.map((f) => f.name)), checklist }) }).catch(() => null);
       if (!res || !res.ok) {
@@ -349,6 +352,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
         return;
       }
       reviewIdRef.current = (await res.json()).id as string;
+      setSavedReviewId(reviewIdRef.current);
     }
     const fresh: Record<string, FileResult> = {};
     for (const f of list) {
@@ -677,6 +681,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
     runLive,
     retentionDays,
     limits,
+    reviewId: savedReviewId,
   };
 }
 

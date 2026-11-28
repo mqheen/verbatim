@@ -20,6 +20,7 @@ import { ResultsList } from "./ResultsList";
 import { ResultsTable } from "./ResultsTable";
 import { ReplayButton } from "./ReplayPanel";
 import { MoreMenu } from "./MoreMenu";
+import { ShareDialog } from "./ShareDialog";
 import { Button } from "@/components/ui/Button";
 import { formatSavedDate } from "@/lib/saved-results";
 import type { ViewOptions } from "./useViewOptions";
@@ -62,6 +63,7 @@ export function ResultsSection({
   const { emptyDocs, results, items, selected } = session;
   const { filter, setFilter, query, setQuery, setView, density, setDensity: pickDensity } = prefs;
   const [docChoice, setDocChoice] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const model = useMemo(
     () => buildGridModel(results, items, filter, query, selected, session.setSelected, session.files, { cancel: session.cancel, retry: session.retry }),
@@ -165,12 +167,15 @@ export function ResultsSection({
               onCopyCitation={onCopyCitation}
               canClear={session.savedAt !== null}
               onClearSession={() => void session.clearSession()}
+              onShare={session.reviewId ? () => setShareOpen(true) : undefined}
             />
           </>
         }
       >
         Results
       </SectionLabel>
+
+      {session.reviewId && <ShareDialog open={shareOpen} onClose={() => setShareOpen(false)} reviewId={session.reviewId} />}
 
       {doneDocs.length > 0 && (
         <div className="mt-3">
