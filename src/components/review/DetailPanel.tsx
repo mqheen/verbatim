@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, StickyNote, X } from "lucide-react";
 import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Tabs } from "@/components/ui/Tabs";
@@ -50,6 +50,8 @@ export function DetailPanel({
   hoverItemId = null,
   onHoverItem,
   onViewItems,
+  notes = false,
+  onNotes,
 }: {
   items: ChecklistItem[];
   review: DocumentReview;
@@ -63,6 +65,8 @@ export function DetailPanel({
   hoverItemId?: string | null;
   onHoverItem?: (itemId: string | null) => void;
   onViewItems?: (itemIds: string[]) => void;
+  notes?: boolean; // side notes in the margin
+  onNotes?: (on: boolean) => void;
 }) {
   const answer = review.answers.find((a) => a.itemId === itemId);
   const question = items.find((i) => i.id === itemId);
@@ -179,17 +183,24 @@ export function DetailPanel({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-3 pb-2">
-        <Tabs
-          label="Document view"
-          size="sm"
-          className="self-start"
-          value={view}
-          onChange={setView}
-          items={[
-            { value: "pdf", label: "PDF", disabled: !canRender },
-            { value: "text", label: "Extracted text" },
-          ]}
-        />
+        <div className="flex items-center gap-2">
+          <Tabs
+            label="Document view"
+            size="sm"
+            className="self-start"
+            value={view}
+            onChange={setView}
+            items={[
+              { value: "pdf", label: "PDF", disabled: !canRender },
+              { value: "text", label: "Extracted text" },
+            ]}
+          />
+          {layout === "pane" && view === "pdf" && onNotes && (
+            <Button size="sm" variant="secondary" className="ml-auto" aria-pressed={notes} onClick={() => onNotes(!notes)}>
+              <StickyNote className="h-3.5 w-3.5" aria-hidden /> Side notes
+            </Button>
+          )}
+        </div>
         {pdfError && <p className="text-xs text-thrown-ink">The PDF could not be rendered ({pdfError}), so the extracted text is shown instead.</p>}
         {!file && <p className="text-xs text-ink-muted">The original PDF is no longer selected, so only the extracted text is shown.</p>}
         {set.unplaced.some((u) => u.itemId === itemId) && view === "pdf" && (
@@ -210,6 +221,7 @@ export function DetailPanel({
               hoverItemId={hoverItemId}
               onHoverItem={onHoverItem}
               onViewItems={onViewItems}
+              notes={notes && layout === "pane"}
             />
           ) : (
             <TextView

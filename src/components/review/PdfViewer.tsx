@@ -1,6 +1,6 @@
 "use client";
 
-import { Maximize2, ZoomIn, ZoomOut } from "lucide-react";
+import { Maximize2, Search, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "unpdf/pdfjs";
 import { Button } from "@/components/ui/Button";
@@ -10,7 +10,9 @@ import { useReducedMotion } from "@/components/ui/useReducedMotion";
 import { highlightsOnPage, type HighlightSet } from "@/lib/highlights";
 import { pageTextFromItems, rangeToItems } from "@/lib/locate";
 import { markPositions, spreadMarkers } from "@/lib/minimap";
+import { Loupe } from "./Loupe";
 import { Minimap } from "./Minimap";
+import { SideNotes } from "./SideNotes";
 
 // The document viewer: every page of the PDF in one scrolling stack, with all
 // verified highlights drawn on it, a page thumbnail rail, and zoom.
@@ -324,6 +326,7 @@ export default function PdfViewer({
   hoverItemId = null,
   onHoverItem,
   onViewItems,
+  notes = false,
 }: {
   file: File;
   pages: string[];
@@ -336,6 +339,7 @@ export default function PdfViewer({
   hoverItemId?: string | null; // a quote to show lightly, because its row is hovered
   onHoverItem?: (itemId: string | null) => void;
   onViewItems?: (itemIds: string[]) => void; // which answers have a quote on screen, as you scroll
+  notes?: boolean; // show each verified answer as a note in the margin
 }) {
   const reduced = useReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -348,6 +352,8 @@ export default function PdfViewer({
   const [boxWidth, setBoxWidth] = useState(0);
   const [current, setCurrent] = useState(1);
   const [pulse, setPulse] = useState<string | null>(null);
+  const [loupeToggle, setLoupeToggle] = useState(false);
+  const [zHeld, setZHeld] = useState(false); // hold Z for the loupe
 
   useEffect(() => {
     let cancelled = false;
@@ -389,6 +395,7 @@ export default function PdfViewer({
   }, [set, pages.length]);
   const marks = useMemo(() => markPositions(set, pages, sizes?.map(([, h]) => h)), [set, pages, sizes]);
   const numbers = useMemo(() => Object.fromEntries(set.placed.map((h) => [h.itemId, h.number])), [set]);
+  const pageOf = useMemo(() => Object.fromEntries(set.placed.map((h) => [h.itemId, h.ranges[0].page])), [set]);
   const noHover = useCallback(() => {}, []);
   const hover = onHoverItem ?? noHover;
 
@@ -490,12 +497,22 @@ export default function PdfViewer({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col border border-line bg-surface-2">
+    <div
+      className="flex h-full min-h-0 flex-col border border-line bg-surface-2"
+      onKeyDown={(e) => {
+        if (e.key.toLowerCase() === "z" && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) setZHeld(true);
+      }}
+      onKeyUp={(e) => e.key.toLowerCase() === "z" && setZHeld(false)}
+      onBlur={() => setZHeld(false)}
+    >
       <div className="flex items-center gap-1 border-b border-line bg-surface px-2 py-1 text-ink-muted">
         <span className="label tabular-nums">
           Page {current} / {sizes.length}
         </span>
         <span className="flex-1" />
+        <Button variant="ghost" size="sm" className={cn("hidden h-7 px-2 sm:inline-flex", loupeToggle && "bg-ink text-paper hover:bg-ink hover:text-paper")} onClick={() => setLoupeToggle((v) => !v)} aria-pressed={loupeToggle} aria-label="Loupe. Magnify under the mouse pointer. You can also hold Z." title="Magnify under the mouse pointer. Hold Z for a quick look.">
+          <Search className="h-3.5 w-3.5" aria-hidden /> Loupe
+        </Button>
         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setZoom((z) => Math.max(MIN_ZOOM, z - ZOOM_STEP))} disabled={zoom <= MIN_ZOOM} aria-label="Zoom out">
           <ZoomOut className="h-3.5 w-3.5" aria-hidden />
         </Button>
@@ -535,8 +552,10 @@ export default function PdfViewer({
             ))}
           </div>
         </div>
+        {notes && <SideNotes scrollRef={scrollRef} labels={labels} numbers={numbers} pageOf={pageOf} selectedItemId={selectedItemId} hoverItemId={hoverItemId} onSelectItem={onSelectItem} onHoverItem={hover} />}
         <Minimap scrollRef={scrollRef} pageCount={sizes.length} marks={marks} selectedItemId={selectedItemId} hoverItemId={hoverItemId} labels={labels} numbers={numbers} onSelectItem={onSelectItem} onHoverItem={hover} />
       </div>
+      <Loupe scrollRef={scrollRef} active={loupeToggle || zHeld} />
     </div>
   );
 }

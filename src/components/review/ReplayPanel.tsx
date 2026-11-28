@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, FastForward, Pause, Play, RotateCcw, X } from "lucide-react";
+import { Check, FastForward, Pause, Play, RotateCcw, SkipBack, SkipForward, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/components/ui/cn";
@@ -9,6 +9,7 @@ import { Spider } from "@/components/ui/Spider";
 import { useReducedMotion } from "@/components/ui/useReducedMotion";
 import { oneLine } from "@/lib/display";
 import { buildReplay, rejectText, replayFrames, replaySummary, type ReplayFrame, type ReplayStep } from "@/lib/replay";
+import { stepFrame, timelineMarks } from "@/lib/replay-timeline";
 import type { ChecklistItem, DocumentReview } from "@/lib/types";
 
 const FRAME_MS: Record<ReplayFrame["kind"], number> = { quote: 1500, page: 420, verdict: 1700 };
@@ -37,6 +38,7 @@ function Replay({ review, items, pages, name }: { review: DocumentReview; items:
   const steps = useMemo(() => buildReplay(review, items, pages), [review, items, pages]);
   const frames = useMemo(() => replayFrames(steps, pages.length), [steps, pages.length]);
   const summary = replaySummary(steps);
+  const marks = useMemo(() => timelineMarks(steps, frames), [steps, frames]);
   const [idx, setIdx] = useState(-1); // -1: not started
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<1 | 2>(1);
@@ -119,6 +121,12 @@ function Replay({ review, items, pages, name }: { review: DocumentReview; items:
         <Button size="sm" onClick={() => setSpeed((s) => (s === 1 ? 2 : 1))} aria-label={`Speed ${speed}x. Change speed.`}>
           <FastForward className="h-3.5 w-3.5" aria-hidden /> {speed}x
         </Button>
+        <Button size="sm" onClick={() => (setPlaying(false), setIdx(stepFrame(frames, idx, -1)))} disabled={idx < 0} aria-label="Step back to the previous quote">
+          <SkipBack className="h-3.5 w-3.5" aria-hidden />
+        </Button>
+        <Button size="sm" onClick={() => (setPlaying(false), setIdx(stepFrame(frames, idx, 1)))} disabled={finished} aria-label="Step forward to the next quote">
+          <SkipForward className="h-3.5 w-3.5" aria-hidden />
+        </Button>
         {!finished && (
           <Button size="sm" variant="ghost" onClick={() => (setPlaying(false), setIdx(frames.length - 1))}>
             Skip to summary
@@ -126,6 +134,36 @@ function Replay({ review, items, pages, name }: { review: DocumentReview; items:
         )}
         <p className="ml-auto text-xs text-ink-muted">Replaying this review&apos;s real quote check. Page {page} of {pages.length}.</p>
       </div>
+
+      <div className="relative h-7 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--focus)]">
+        <div className="absolute inset-x-0 top-1/2 h-px bg-line-strong" aria-hidden />
+        <div className="absolute top-1/2 left-0 h-[3px] -translate-y-1/2 bg-ink" style={{ width: `${((idx + 1) / frames.length) * 100}%` }} aria-hidden />
+        {marks.map((m) => (
+          <span
+            key={m.frame}
+            aria-hidden
+            data-timeline-mark={m.kept ? "kept" : "thrown"}
+            className={cn("absolute top-1/2 h-3.5 w-[3px] -translate-x-1/2 -translate-y-1/2", m.kept ? "bg-verified" : "bg-thrown")}
+            style={{ left: `${((m.frame + 1) / frames.length) * 100}%` }}
+          />
+        ))}
+        <span aria-hidden className="absolute top-1/2 h-4 w-2 -translate-x-1/2 -translate-y-1/2 border border-paper bg-ink" style={{ left: `${((idx + 1) / frames.length) * 100}%` }} />
+        <input
+          type="range"
+          min={-1}
+          max={frames.length - 1}
+          step={1}
+          value={idx}
+          onChange={(e) => (setPlaying(false), setIdx(Math.min(frames.length - 1, Math.max(-1, Number(e.target.value)))))}
+          aria-label="Replay position"
+          aria-valuetext={idx < 0 ? "Not started" : `Quote ${steps[frames[idx].step] ? frames[idx].step + 1 : 1} of ${steps.length}`}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        />
+      </div>
+      <p className="label -mt-1 flex justify-between normal-case tracking-normal">
+        <span>Drag to scrub. Blue marks are quotes that were found, orange marks were thrown out.</span>
+        <span className="tabular-nums">{idx < 0 ? "start" : `quote ${frames[idx].step + 1} of ${steps.length}`}</span>
+      </p>
 
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div ref={cardRef} className="relative h-64 overflow-auto rounded-md border border-line bg-sheet p-3 font-mono text-[11px] leading-5 text-sheet-ink" aria-hidden>
@@ -193,6 +231,14 @@ function Replay({ review, items, pages, name }: { review: DocumentReview; items:
 // A button that opens the replay for one finished document.
 export function ReplayButton({ name, review, pages, items }: { name: string; review: DocumentReview; pages: string[]; items: ChecklistItem[] }) {
   const [open, setOpen] = useState(false);
+  // The command palette opens the replay of the document on screen with this event.
+  useEffect(() => {
+    const on = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === name) setOpen(true);
+    };
+    window.addEventListener("verbatim:replay", on);
+    return () => window.removeEventListener("verbatim:replay", on);
+  }, [name]);
   return (
     <>
       <Button size="sm" variant="ghost" className="mt-1 h-7 px-1.5 text-xs" onClick={() => setOpen(true)}>

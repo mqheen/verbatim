@@ -82,6 +82,36 @@ const scenarios = {
     if (await skip.count()) await skip.click();
     await page.waitForTimeout(500);
   },
+  async palette(page) {
+    await scenarios.results(page);
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("renew");
+    await page.waitForTimeout(300);
+  },
+  async notes(page) {
+    await scenarios.viewer(page);
+    await page.getByRole("button", { name: "Side notes" }).click();
+    await page.waitForTimeout(1500);
+  },
+  async loupe(page) {
+    await scenarios.viewer(page);
+    await page.getByRole("button", { name: /^Loupe/ }).click();
+    await page.mouse.move(1000, 600);
+    await page.mouse.move(1010, 604);
+    await page.waitForTimeout(500);
+  },
+  async hoverrow(page) {
+    await scenarios.viewer(page);
+    await page.locator("[data-ledger-row]").nth(4).hover();
+    await page.waitForTimeout(500);
+  },
+  async replaytl(page) {
+    await scenarios.results(page);
+    await page.getByRole("button", { name: "Replay the quote check" }).first().click();
+    await page.getByRole("button", { name: "Skip to summary" }).click();
+    await page.getByRole("button", { name: "Step back to the previous quote" }).click();
+    await page.waitForTimeout(500);
+  },
   async gallery(page) {
     await page.goto(BASE + "/");
     await page.getByRole("button", { name: "Templates" }).click();

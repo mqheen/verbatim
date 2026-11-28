@@ -1,7 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { decodeShare } from "@/lib/checklist-io";
+import { SAMPLES } from "@/lib/samples";
+import { TEMPLATES } from "@/lib/templates";
+import { STATUS_LABELS } from "@/lib/display";
+import { CommandPalette, type Command } from "@/components/CommandPalette";
 import { AppHeader } from "@/components/AppHeader";
 import { DemoBanner } from "@/components/DemoBanner";
 import { FirstHint } from "@/components/onboarding/FirstHint";
@@ -20,6 +25,7 @@ import { ChecklistPanel } from "./review/ChecklistPanel";
 import { DetailPanel } from "./review/DetailPanel";
 import { PrintReport } from "./review/PrintReport";
 import { ResultsSection } from "./review/ResultsSection";
+import { useResultsPrefs } from "./review/useResultsPrefs";
 import { UploadPanel } from "./review/UploadPanel";
 import { useReviewSession, type Selected } from "./review/useReviewSession";
 
@@ -49,6 +55,10 @@ function ReviewAppInner() {
   const session = useReviewSession();
   const tips = useTips();
   const wide = useMediaQuery("(min-width: 1024px)", true);
+  const router = useRouter();
+  const prefs = useResultsPrefs();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [notesOn, setNotesOn] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null); // a row or a quote the pointer is on
   const [inViewIds, setInViewIds] = useState<string[]>([]); // answers whose quote is on screen in the viewer
@@ -58,6 +68,18 @@ function ReviewAppInner() {
   const hasFound = Object.values(results).some((r) => r.state === "done" && r.review.answers.some((a) => a.status === "found"));
 
   useHotkey("?", () => setShortcutsOpen(true));
+
+  // Ctrl+K or Cmd+K opens the command palette, even while typing in a field.
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
   useHotkey("Escape", () => session.setSelected(null), !shortcutsOpen && selected !== null);
 
   function select(s: Selected | null) {
@@ -65,6 +87,52 @@ function ReviewAppInner() {
     session.setSelected(s);
   }
   const view = { ...session, setSelected: select };
+
+  const doneNames = Object.entries(results).flatMap(([n, r]) => (r.state === "done" ? [n] : []));
+  const activeName = selected && results[selected.file]?.state === "done" ? selected.file : (doneNames[0] ?? null);
+  const activeResult = activeName ? results[activeName] : undefined;
+
+  const commands: Command[] = [];
+  if (activeName && activeResult?.state === "done") {
+    const review = activeResult.review;
+    items.forEach((it, i) => {
+      const a = review.answers.find((x) => x.itemId === it.id);
+      if (!a) return;
+      const state = a.status === "found" ? "Verified" : STATUS_LABELS[a.status];
+      commands.push({ id: `go-${it.id}`, group: "Go to", label: `${i + 1}. ${it.question}`, hint: state, keywords: `question ${i + 1}`, run: () => select({ file: activeName, itemId: it.id }) });
+    });
+    commands.push(
+      { id: "filter-all", group: "Filter", label: "Show all answers", run: () => prefs.setFilter("all") },
+      { id: "filter-found", group: "Filter", label: "Show only verified answers", run: () => prefs.setFilter("found") },
+      { id: "filter-nf", group: "Filter", label: "Show only not in document", run: () => prefs.setFilter("not_found") },
+      { id: "filter-un", group: "Filter", label: "Show only thrown out", run: () => prefs.setFilter("unsupported") },
+      { id: "search-clear", group: "Filter", label: "Clear the search", run: () => prefs.setQuery("") },
+      { id: "view-ledger", group: "View", label: "Ledger view", run: () => prefs.setView("ledger") },
+      { id: "view-table", group: "View", label: "Table view", run: () => prefs.setView("table") },
+      { id: "view-matrix", group: "View", label: "Matrix view", run: () => prefs.setView("matrix") },
+      { id: "dense", group: "View", label: "Compact rows", run: () => prefs.setDensity("compact") },
+      { id: "comfy", group: "View", label: "Comfortable rows", run: () => prefs.setDensity("comfortable") },
+      { id: "replay", group: "Run", label: "Replay the quote check", hint: activeName, run: () => window.dispatchEvent(new CustomEvent("verbatim:replay", { detail: activeName })) },
+      { id: "csv", group: "Export", label: "Export CSV", run: session.exportCsv },
+      { id: "json", group: "Export", label: "Export JSON", run: session.exportJson },
+      { id: "print", group: "Export", label: "Printable report", run: session.printReport },
+    );
+    if (selected) commands.push({ id: "notes", group: "View", label: notesOn ? "Hide side notes" : "Show side notes beside the document", run: () => setNotesOn((v) => !v) });
+    if (selected) commands.push({ id: "close-viewer", group: "View", label: "Close the document viewer", hint: "Esc", run: () => select(null) });
+  }
+  if (session.files.length > 0 && !session.running) commands.push({ id: "run", group: "Run", label: `Review ${session.files.length} document${session.files.length === 1 ? "" : "s"}`, run: () => void session.run() });
+  if (session.running) commands.push({ id: "cancel", group: "Run", label: "Cancel all running reviews", run: session.cancelAll });
+  for (const smp of SAMPLES) commands.push({ id: `sample-${smp.file}`, group: "Run", label: smp.label, keywords: "sample demo", run: () => void session.loadSample(smp, { run: true }) });
+  for (const t of TEMPLATES) commands.push({ id: `tpl-${t.id}`, group: "Checklist", label: `Use the ${t.name} checklist`, hint: `${t.items.length} questions`, run: () => session.chooseTemplate(t.id) });
+  commands.push(
+    { id: "theme-light", group: "Theme", label: "Light theme", run: () => window.dispatchEvent(new CustomEvent("verbatim:theme", { detail: "light" })) },
+    { id: "theme-dark", group: "Theme", label: "Dark theme", run: () => window.dispatchEvent(new CustomEvent("verbatim:theme", { detail: "dark" })) },
+    { id: "theme-system", group: "Theme", label: "Match the system theme", run: () => window.dispatchEvent(new CustomEvent("verbatim:theme", { detail: "system" })) },
+    { id: "help-keys", group: "Help", label: "Keyboard shortcuts", hint: "?", run: () => setShortcutsOpen(true) },
+    { id: "help-tips", group: "Help", label: "Show the tips again", run: tips.reset },
+    { id: "page-how", group: "Help", label: "How it works", run: () => router.push("/how-it-works") },
+    { id: "page-eval", group: "Help", label: "The evaluation", run: () => router.push("/eval") },
+  );
 
   const sel = selected ? results[selected.file] : undefined;
   const viewer =
@@ -83,6 +151,8 @@ function ReviewAppInner() {
         hoverItemId={hoverId}
         onHoverItem={setHoverId}
         onViewItems={setInViewIds}
+        notes={notesOn}
+        onNotes={setNotesOn}
       />
     ) : null;
 
@@ -92,7 +162,14 @@ function ReviewAppInner() {
       {session.demo && <DemoBanner />}
       <AppHeader
         status={<HeaderStatus summary={session.runSummary} mock={session.mock} breakdown={usageBreakdown(Object.entries(results))} />}
-        help={<HelpMenu onShortcuts={() => setShortcutsOpen(true)} onResetTips={tips.reset} />}
+        help={
+          <>
+            <button type="button" onClick={() => setPaletteOpen(true)} className="label hidden items-center gap-1.5 border border-line-strong px-2 py-1 hover:bg-surface-2 hover:text-ink sm:flex" aria-label="Open the command palette">
+              Commands <kbd className="font-mono text-[10px]">Ctrl K</kbd>
+            </button>
+            <HelpMenu onShortcuts={() => setShortcutsOpen(true)} onResetTips={tips.reset} />
+          </>
+        }
       />
 
       {hasResults ? (
@@ -104,8 +181,9 @@ function ReviewAppInner() {
                 <UploadPanel session={view} />
               </>
             }
-            results={<ResultsSection session={view} fill={wide} hoverId={hoverId} onHover={setHoverId} inView={inView} />}
+            results={<ResultsSection session={view} fill={wide} hoverId={hoverId} onHover={setHoverId} inView={inView} prefs={prefs} />}
             viewer={viewer}
+            viewerWide={notesOn && wide}
           />
         </main>
       ) : (
@@ -123,6 +201,7 @@ function ReviewAppInner() {
       <div className="print-report-root">
         <PrintReport report={session.report} />
       </div>
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </>
   );

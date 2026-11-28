@@ -294,3 +294,14 @@ Working notes for `docs/DESIGN_V2_BRIEF.md`. Direction chosen after the Phase 0 
 - **On a wide screen the viewer now opens by itself** on the first verified answer after a run, so the result and its quote are side by side. Esc closes it. On a phone it waits for a tap.
 - **Housekeeping:** `Legend` removed (the count bar replaces it). `.label`, `.reg`, `.hatch` are in `@layer components` so utilities can override them. The e2e mock delay is now 1.5 s so the cancel test is not a race, and `scripts/e2e-copy.sh` runs the suite from a throwaway copy when a dev server is already running in the folder.
 - **New tests:** `readout`, `minimap` (marks, window, drag math, marker spreading), `stage-timings`, `margin-notes`.
+
+## Phase 2: Signature interactions (done)
+
+The brief's connector lines are not built, by your choice. Five interactions are production quality, each with mouse, keyboard and a reduced-motion version, and tests for their pure logic.
+
+- **Document minimap** (from Phase 1): click, drag the window, arrow, Home and End keys, pointer events so a stylus or touch drag works. Tooltip with the question on hover. No animation to turn off.
+- **Command palette** (Ctrl+K or Cmd+K, also a header button): jump to any answer, filter by state, clear the search, switch view or density, switch checklist, run a sample or the review, cancel, replay the quote check, export, change theme, side notes, shortcuts, tips, How it works, Eval. Forgiving match (`src/lib/fuzzy.ts`: every word must match, substrings beat scattered letters). Native `<dialog>`, `role="combobox"` and `listbox`. On a phone there is no keyboard, so it is the header button only, and that button is hidden under 640px (the Help menu has the other actions).
+- **Side notes** (button in the viewer): each verified quote on screen gets a note in the margin, tied to the quote by the same numbered marker as the page margin and by hover emphasis. No arrows. Placement is `placeNotes` (`src/lib/margin-notes.ts`: sorted by position, pushed down to avoid overlap, pulled back up at the bottom; tested). The viewer widens while it is on.
+- **Loupe:** toggle or hold Z. It magnifies the page canvas 2.5x under the mouse. It reads pixels only. Mouse and pen only (a finger drag scrolls). On a standard-density screen the magnified text is soft because the canvas has no extra pixels; it is sharper on a retina display. Math is `src/lib/loupe.ts` (tested).
+- **Replay timeline:** step back and forward by quote, and a scrubbable timeline with a mark for each quote (blue for found, orange for thrown out). It is a real range input, so arrow keys, Home and End work. Stepping always lands on a real frame of the check (`src/lib/replay-timeline.ts`, tested).
+- **Tests:** unit tests for fuzzy search, timeline marks and stepping, and the loupe source rectangle. `e2e/interactions.spec.ts` covers the palette, minimap, side notes, loupe toggle and the replay timeline.

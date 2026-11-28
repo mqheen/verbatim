@@ -27,12 +27,24 @@ export function ThemeToggle() {
     if (saved === "light" || saved === "dark") setTheme(saved);
   }, []);
 
-  function cycle() {
-    const next = ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length];
+  function choose(next: Theme) {
     setTheme(next);
     apply(next);
     writeString(KEYS.theme, next === "system" ? null : next);
   }
+  function cycle() {
+    choose(ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length]);
+  }
+
+  // The command palette asks for a theme with this event.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const t = (e as CustomEvent<Theme>).detail;
+      if (ORDER.includes(t)) choose(t);
+    };
+    window.addEventListener("verbatim:theme", on);
+    return () => window.removeEventListener("verbatim:theme", on);
+  }, []);
 
   const Icon = theme === "light" ? Sun : theme === "dark" ? Moon : Monitor;
   return (

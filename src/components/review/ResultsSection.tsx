@@ -6,10 +6,10 @@ import { cn } from "@/components/ui/cn";
 import { Popover } from "@/components/ui/Popover";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { STATUS_LABELS } from "@/lib/display";
-import { readString, writeString } from "@/lib/storage";
-import { countStatuses, isFiltering, matchCount, type StatusCounts, type StatusFilter } from "@/lib/summary";
+import { countStatuses, isFiltering, matchCount, type StatusCounts } from "@/lib/summary";
 import { CountBar } from "./CountBar";
-import { Density, FilterBar, type ResultsView } from "./FilterBar";
+import { FilterBar } from "./FilterBar";
+import type { ResultsPrefs } from "./useResultsPrefs";
 import { buildGridModel } from "./gridModel";
 import { Ledger } from "./Ledger";
 import { MatrixView } from "./MatrixView";
@@ -27,8 +27,6 @@ const countsLine = (review: DocumentReview) => {
   return `${c.found} verified · ${c.not_found} not in doc · ${c.unsupported} thrown out`;
 };
 
-const DENSITY_KEY = "verbatim-density";
-
 // The middle zone: counts, filters, notices, and the results view. On wide
 // screens it fills the remaining height and the view scrolls on its own.
 export function ResultsSection({
@@ -37,18 +35,17 @@ export function ResultsSection({
   hoverId,
   onHover,
   inView,
+  prefs,
 }: {
   session: ReviewSession;
   fill: boolean;
   hoverId: string | null;
   onHover: (id: string | null) => void;
   inView: ReadonlySet<string>;
+  prefs: ResultsPrefs;
 }) {
   const { emptyDocs, results, items, selected } = session;
-  const [filter, setFilter] = useState<StatusFilter>("all");
-  const [query, setQuery] = useState("");
-  const [view, setView] = useState<ResultsView>("ledger");
-  const [density, setDensity] = useState<Density>(() => (readString(DENSITY_KEY) === "compact" ? "compact" : "comfortable"));
+  const { filter, setFilter, query, setQuery, view, setView, density, setDensity: pickDensity } = prefs;
   const [docChoice, setDocChoice] = useState<string | null>(null);
 
   const model = useMemo(
@@ -75,11 +72,6 @@ export function ResultsSection({
   );
   const reviews = scoped.map(([, r]) => r.review);
   const firstFoundId = activeDone?.review.answers.find((a) => a.status === "found")?.itemId ?? null;
-
-  function pickDensity(d: Density) {
-    setDensity(d);
-    writeString(DENSITY_KEY, d);
-  }
 
   const body =
     view === "ledger" ? (

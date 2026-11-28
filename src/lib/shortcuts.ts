@@ -6,6 +6,7 @@ export interface Shortcut {
 }
 
 export const SHORTCUTS: Shortcut[] = [
+  { keys: ["Ctrl", "K"], action: "Open the command palette (Cmd+K on a Mac)" },
   { keys: ["?"], action: "Show keyboard shortcuts" },
   { keys: ["Esc"], action: "Close a dialog or the document viewer" },
   { keys: ["/"], action: "Search quotes and explanations" },
