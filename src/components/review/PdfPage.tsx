@@ -158,19 +158,19 @@ export default function PdfPage({
   return (
     <div>
       {status.kind === "mismatch" && (
-        <p className="mb-2 text-xs text-amber-800 dark:text-amber-300">
+        <p className="mb-2 text-xs text-thrown-ink">
           This page&apos;s PDF text doesn&apos;t match the extracted text, so the quote can&apos;t be highlighted here. Use the text view to see it.
         </p>
       )}
       {status.kind === "ready" && !status.placed && (
-        <p className="mb-2 text-xs text-amber-800 dark:text-amber-300">
+        <p className="mb-2 text-xs text-thrown-ink">
           The quote could not be placed on the rendered page. Use the text view to see it highlighted.
         </p>
       )}
-      <div ref={wrapRef} className="max-h-[70vh] overflow-auto rounded-md border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900">
+      <div ref={wrapRef} className="max-h-[70vh] overflow-auto rounded-md border border-line bg-surface-2">
         <div
           ref={pageRef}
-          className="relative mx-auto bg-white shadow-sm"
+          className="relative mx-auto bg-sheet shadow-md"
           style={size ? { width: size.width, height: size.height } : { minHeight: 200 }}
         >
           <canvas ref={canvasRef} className="absolute left-0 top-0 block" />
@@ -178,14 +178,14 @@ export default function PdfPage({
             {boxes.map((b, i) => (
               <div
                 key={i}
-                className="absolute rounded-sm bg-emerald-400/40 mix-blend-multiply ring-1 ring-emerald-600/40"
+                className="absolute rounded-sm bg-verified-hl-strong ring-1 ring-verified/50"
                 style={{ left: b.left - 1, top: b.top - 1, width: b.width + 2, height: b.height + 2 }}
               />
             ))}
           </div>
           <div ref={layerRef} className="pdf-text-layer" />
           {status.kind === "loading" && (
-            <div className="absolute inset-0 z-[3] flex items-center justify-center text-sm text-zinc-500">Rendering page...</div>
+            <div className="absolute inset-0 z-[3] flex items-center justify-center text-sm text-ink-muted">Rendering page...</div>
           )}
         </div>
       </div>

@@ -1,0 +1,88 @@
+# Verbatim revamp log
+
+Working notes for the revamp described in `docs/REVAMP_BRIEF.md`. The plan comes first, then one entry per phase with what was done, what was skipped, and what to check.
+
+## Ground rules I am working under
+
+- `src/lib/verify.ts` and the scoring in `eval/cuad.ts` are protected. New features call them and never edit them.
+- No API money. Every dev server, screenshot, and smoke test runs with `VERBATIM_MOCK=1` **and** an empty `ANTHROPIC_API_KEY` in the process environment. Next.js does not override variables that are already set, so even if `.env.local` has a real key, nothing can reach Claude.
+- `npm test`, `npm run lint`, and `npm run typecheck` before every commit. No co-author lines.
+- One dev server at a time (8 GB machine). Each screenshot session starts the server, takes the shots, and stops it.
+
+## Architecture plan
+
+**Design tokens.** All colors live as CSS variables in `globals.css` (`--paper`, `--surface`, `--ink`, `--ink-muted`, `--line`, `--verified`, `--thrown`, `--absent`, `--focus`, and soft variants). Tailwind v4 maps them with `@theme inline`, so components use classes like `bg-paper` and `text-verified` and never hard-coded colors. Dark mode swaps the variables: `[data-theme=dark]` on `<html>`, or the system preference when no choice is saved. Because the variables swap, components need no `dark:` classes.
+
+**Theme choice.** An inline script in `<head>` reads the saved theme (inside try/catch) before paint, so there is no flash. The toggle cycles light, dark, and system.
+
+**Fonts.** Fraunces (serif, for headings and the wordmark) and IBM Plex Sans (UI), through `next/font/google`, which self-hosts them at build time. Tabular numbers for every count and cost.
+
+**Components.**
+- `src/components/ui/`: Button, Badge, Card, Tabs, Tooltip, Dialog (native `<dialog>`, which gives focus trapping and Esc for free), Toast (provider plus an `aria-live` region), Skeleton, EmptyState, Kbd, QuoteMark, Wordmark, ThemeToggle.
+- `src/components/review/`: the feature components (ChecklistPanel, UploadPanel, ResultsTable, AnswerCell, DetailPanel, PdfPage, TextPage, ReplayPanel, and so on), plus a `useReviewSession` hook that owns the run state. `ReviewApp.tsx` becomes a thin shell.
+
+**Pure logic in `src/lib/`, each with tests:**
+- `summary.ts`: per-document counts, filters, and search.
+- `grid-nav.ts`: arrow-key movement in the results grid.
+- `answer-nav.ts`: previous and next answer, with "skip not in document".
+- `replay.ts`: replay steps built from a real `DocumentReview`.
+- `checklist-io.ts`: the checklist schema, shared by the server route and the import, export, and share features, plus URL-hash encoding.
+- `doc-type.ts`: a keyword hint for whether a document matches the chosen checklist.
+- `queue.ts`: which documents to start next, at most 2 running at a time.
+- `ratelimit.ts`: per-IP limit and daily cap, with an injectable clock.
+- `storage.ts`: localStorage and sessionStorage wrapped in try/catch.
+- `report.ts`: JSON export and printable-report data.
+- `eval-summary.ts`: the small committed eval summary file.
+
+**Real stages (Phase 6).** Today `/api/review` does everything in one response, so the browser can't know when each stage finishes. I will make it stream newline-delimited JSON events: `extracting`, then `waiting` (text extracted, model called), then `checking` (model answered, quotes being checked), then `done` with the review. The UI advances a stage only when the matching event arrives, with no timers and no percentages. Mock mode labels the waiting stage "Waiting for the mock model", not "Claude".
+
+**Cancel.** An AbortController on the fetch. The server passes `request.signal` into the Anthropic call, so cancelling also stops a real model request (and its cost). `ModelClient.review` gets an optional `signal`.
+
+**Mock-only test hooks.** In mock mode only: an optional delay (`VERBATIM_MOCK_DELAY_MS`, so the stages are visible) and a simulated failure for files whose name contains `fail` (for the 5-document batch check in Phase 8). Neither exists outside mock mode.
+
+**Page count before running (Phase 8) and the checklist hint (Phase 7).** A new `/api/inspect` route extracts the text on the server (free, no Claude call) and returns the page count and a document-type guess. This avoids loading pdf.js in the browser before it's needed. It is disabled in demo mode, where uploads are off.
+
+**Runtime config.** With `cacheComponents` on, the home page is prerendered at build time, so reading `process.env` there would bake mock and demo mode into the build. Instead, a tiny `GET /api/config` returns `{ mock, demo }` at request time.
+
+**Demo mode (Phase 10).** With `VERBATIM_DEMO=1`, `/api/review` refuses uploaded files. The client sends a sample name instead, and the server loads that sample from the existing allowlist. On top of that: a per-IP rate limit and a daily cap, both in memory, with comments explaining that serverless instances each keep their own counters.
+
+**Eval page (Phase 9).** `eval/run-cuad.ts` also writes `eval/summary.json`, a small committable file built from the existing `score()` output with no new scoring. `/eval` reads it in a cached server helper and shows an empty state when it's missing. There are no real results yet, so the empty state is what will show.
+
+**Replay (Phase 6).** The replay draws each page as lines of the real extracted text, so it doesn't depend on pdf.js. `buildReplay(review, pages)` turns the verified quotes into "walk to page P, line L, spin a highlight" steps, using `locateQuote`, which finds the same match `verify.ts` found. Dropped quotes become "search every page, then a red cross", with the real reason from `DocumentIndex.check()` (not in the document, too short, or uses "..."). The spider only animates those steps.
+
+## Phase plan
+
+| Phase | Main files | Risks |
+| --- | --- | --- |
+| 1 Foundations | `globals.css`, `layout.tsx`, `icon.svg`, `components/ui/*`, split `ReviewApp.tsx` | A behavior change hidden in the split. I'll keep the logic identical and only move it. |
+| 2 Onboarding | `Hero`, `HowCheckWorks` (small diagram), `FirstHint`, `ShortcutsDialog`, `HelpMenu` | The hint arrow pointing at a cell inside a scrolling table. It anchors to the cell element itself. |
+| 3 Workspace | `Workspace`, `AppHeader`, `ScrollHint`, a mobile sheet | Width at 1440 with the left panel, table, and viewer side by side. The left panel collapses. |
+| 4 Results | `AnswerCell`, `ResultsTable`, `MatrixView`, `summary.ts`, `grid-nav.ts` | Search must never surface the explanation of a thrown-out answer. |
+| 5 Viewer | `PdfPage` (multiple highlights, markers, zoom), `Thumbnails`, `answer-nav.ts` | Keep `locate.ts` behavior and its tests unchanged. |
+| 6 Replay | streaming `/api/review`, `review.ts` stage callback, `replay.ts`, `ReplayPanel`, `Spider` | Honesty: every step comes from real data. Reduced motion shows a static list. |
+| 7 Checklists | `TemplateGallery`, `ChecklistEditor`, `checklist-io.ts`, `doc-type.ts`, `/api/inspect` | Imports and share links must use the same validation as the server. |
+| 8 Running | `useReviewSession` queue, `UploadPanel` drag and drop, `CostPopover`, exports, print report | Keying results by file id instead of name (duplicate names currently collide). |
+| 9 Showcase | `/how-it-works`, `/eval`, `eval-summary.ts`, `run-cuad.ts` writes the summary | `cacheComponents` rules for reading a file in a page. |
+| 10 Demo mode | `ratelimit.ts`, `/api/review`, `/api/config`, banner, `.env.example`, README | Make sure no code path reaches Claude except a sample in demo mode. |
+| 11 Quality | Playwright smoke test (`npm run test:e2e`), viewport sweep, keyboard pass | Memory. One server, headless Chromium only. |
+| 12 Docs | `README.md`, `docs/HOW_IT_WORKS.md`, this log, final screenshots | None. |
+
+Dependencies I expect to add: `lucide-react` (icons) and `@playwright/test` (dev only, for screenshots and the smoke test). Drag-to-reorder will use native drag events plus keyboard move buttons rather than a drag library. Animation will be CSS only.
+
+Screenshots: working shots go to `docs/screenshots/work/` (gitignored). A few final ones are committed in Phase 12.
+
+---
+
+## Progress
+
+### Phase 1: Foundations (done)
+
+- **Tokens:** all colors are CSS variables in `globals.css` for the light (paper) and dark (ink) themes, mapped into Tailwind with `@theme inline`. Components contain no hard-coded colors. Even the white of a rendered PDF page is a token (`--sheet`). The type scale uses Tailwind's defaults plus a serif family. Radius and shadow are tokens too.
+- **Theme toggle:** cycles system, light, and dark. The choice is saved in localStorage (inside try/catch) and applied by an inline script before paint, so there is no flash.
+- **Fonts:** Fraunces (wordmark and headings), IBM Plex Sans (UI), and IBM Plex Mono (keyboard keys), all through `next/font/google`, so they are self-hosted. This replaces the old system-font stack. A build now downloads the fonts once.
+- **Wordmark and favicon:** a stylized double quote mark (`QuoteMark`) beside a serif "Verbatim". `app/icon.svg` replaces `favicon.ico`.
+- **Base components** in `src/components/ui/`: Button, Badge, Card, Tabs (with arrow-key navigation), Tooltip (hover, focus, and Esc), Dialog (native `<dialog>`), Toast (aria-live), Skeleton, EmptyState, Kbd, ThemeToggle, and a `useReducedMotion` hook.
+- **Split:** `ReviewApp.tsx` is now a shell. The state lives in `review/useReviewSession.ts`, and the UI in `ChecklistPanel`, `UploadPanel`, `ResultsSection`, `ResultsTable`, `AnswerCell`, `Legend`, `DetailPanel`, `TextPage`, and `PdfPage`. Behavior is unchanged: same flow, same requests, same states. The only visual addition is an icon per state, so the states don't rely on color alone.
+- **New pure modules:** `storage.ts` (safe localStorage and sessionStorage) and `checklist-edit.ts` (slug and cloneTemplate, moved out of the component), each with tests.
+- **Tooling:** `@playwright/test` (dev dependency), `scripts/with-mock-server.sh` (one mock server, API key forced empty, always stopped), and `scripts/shots.mjs` (screenshots of the real flow).
+- **Looked at:** home and detail at 1440px, light and dark. The PDF highlight lands exactly on the quote in a real browser, which also confirms the Feature 3 positioning.

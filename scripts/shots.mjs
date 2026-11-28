@@ -1,0 +1,63 @@
+// Takes screenshots of key screens in mock mode, for reviewing the design.
+// Usage: scripts/with-mock-server.sh node scripts/shots.mjs [scenario...]
+// Writes docs/screenshots/work/<scenario>-<width>-<theme>.png
+import { chromium } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+
+const BASE = process.env.BASE_URL ?? "http://localhost:3100";
+const OUT = process.env.SHOTS_DIR ?? "docs/screenshots/work";
+const WIDTHS = (process.env.WIDTHS ?? "1440,390").split(",").map(Number);
+const THEMES = (process.env.THEMES ?? "light,dark").split(",");
+const REDUCED = process.env.REDUCED === "1";
+mkdirSync(OUT, { recursive: true });
+
+const scenarios = {
+  async home(page) {
+    await page.goto(BASE + (process.env.PATH_SUFFIX ?? "/"));
+    await page.waitForLoadState("networkidle");
+  },
+  async results(page) {
+    await page.goto(BASE + "/");
+    await page.getByRole("button", { name: "Try a contract" }).first().click();
+    await page.getByRole("button", { name: /^Review 1 document/ }).first().click();
+    await page.getByText(/verified/i).first().waitFor({ timeout: 30000 });
+    await page.waitForTimeout(400);
+  },
+  async detail(page) {
+    await scenarios.results(page);
+    const cell = page.locator("[data-cell-status=found]").first();
+    if (await cell.count()) await cell.click();
+    else await page.getByRole("button", { name: /p\. \d/ }).first().click();
+    await page.waitForTimeout(2500);
+  },
+};
+
+const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(scenarios);
+const browser = await chromium.launch();
+try {
+  for (const name of wanted) {
+    for (const width of WIDTHS) {
+      for (const theme of THEMES) {
+        const ctx = await browser.newContext({
+          viewport: { width, height: width < 600 ? 844 : 900 },
+          colorScheme: theme,
+          reducedMotion: REDUCED ? "reduce" : "no-preference",
+          deviceScaleFactor: 1,
+        });
+        const page = await ctx.newPage();
+        page.on("pageerror", (e) => console.error(`[${name} ${width} ${theme}] page error:`, e.message));
+        try {
+          await scenarios[name](page);
+          const file = `${OUT}/${name}${process.env.TAG ? "-" + process.env.TAG : ""}-${width}-${theme}.png`;
+          await page.screenshot({ path: file, fullPage: process.env.FULL !== "0" });
+          console.log("saved", file);
+        } catch (e) {
+          console.error(`[${name} ${width} ${theme}] failed:`, e.message);
+        }
+        await ctx.close();
+      }
+    }
+  }
+} finally {
+  await browser.close();
+}

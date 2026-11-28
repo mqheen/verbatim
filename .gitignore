@@ -46,3 +46,8 @@ next-env.d.ts
 # CUAD data and eval outputs (large; download with the steps in README)
 /eval/data/
 /eval/results/
+
+# working screenshots (final ones live in docs/screenshots/)
+/docs/screenshots/work/
+/test-results/
+/playwright-report/

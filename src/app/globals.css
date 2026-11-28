@@ -1,28 +1,209 @@
 @import "tailwindcss";
 
+/* ---------------------------------------------------------------------------
+   Design tokens. Every color in the app comes from these variables, so the
+   light "paper" theme and the dark "ink" theme only differ here. Components
+   use the Tailwind names mapped in @theme below (bg-paper, text-verified...).
+
+   Contrast (WCAG AA, 4.5:1 for text) was checked for ink, ink-muted, verified,
+   thrown, and danger against paper and surface in both themes.
+   --------------------------------------------------------------------------- */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --paper: #f6f2ea; /* page background: warm off-white */
+  --surface: #fffdf8; /* cards and panels */
+  --surface-2: #efe9de; /* subtle fills, table headers */
+  --surface-3: #e6dfd2; /* hover on fills */
+  --ink: #1f1b16; /* main text */
+  --ink-muted: #5d554a; /* secondary text */
+  --ink-faint: #8b8275; /* decorative only, never body text */
+  --line: #e0d8ca;
+  --line-strong: #c9bdaa;
+
+  --verified: #0d7466; /* confident teal */
+  --verified-ink: #0b5a50;
+  --verified-soft: #dcefe9;
+  --verified-hl: rgb(13 116 102 / 0.2); /* PDF highlight */
+  --verified-hl-strong: rgb(13 116 102 / 0.36);
+
+  --thrown: #a84f0a; /* amber */
+  --thrown-ink: #87400a;
+  --thrown-soft: #f8e9d4;
+
+  --absent: #6a6357; /* quiet neutral */
+  --absent-soft: #ebe5da;
+
+  --danger: #b42318;
+  --danger-soft: #fbe4e1;
+  --focus: #2457c5;
+
+  --sheet: #ffffff; /* rendered PDF pages are white paper in both themes */
+  --primary: #1f1b16; /* primary button: ink on paper */
+  --primary-ink: #fffdf8;
+
+  --shadow-sm: 0 1px 2px rgb(60 45 20 / 0.06);
+  --shadow-md: 0 1px 2px rgb(60 45 20 / 0.05), 0 4px 14px rgb(60 45 20 / 0.07);
+  --shadow-lg: 0 2px 6px rgb(60 45 20 / 0.06), 0 16px 40px rgb(60 45 20 / 0.12);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+/* Dark "ink" theme: used when chosen, or when the system prefers dark and no
+   choice was saved. The two blocks must stay identical. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #121110;
+  --surface: #1a1917;
+  --surface-2: #23211e;
+  --surface-3: #2c2a26;
+  --ink: #ede7db;
+  --ink-muted: #b4ab9c;
+  --ink-faint: #7d766a;
+  --line: #2f2c28;
+  --line-strong: #46413a;
+  --verified: #3cc9b2;
+  --verified-ink: #8fe6d6;
+  --verified-soft: rgb(60 201 178 / 0.13);
+  --verified-hl: rgb(60 201 178 / 0.22);
+  --verified-hl-strong: rgb(60 201 178 / 0.4);
+  --thrown: #f0a23b;
+  --thrown-ink: #f7c77f;
+  --thrown-soft: rgb(240 162 59 / 0.13);
+  --absent: #968e80;
+  --absent-soft: #24221f;
+  --danger: #f2877c;
+  --danger-soft: rgb(242 135 124 / 0.13);
+  --focus: #7aa7ff;
+  --primary: #ede7db;
+  --primary-ink: #121110;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 14px rgb(0 0 0 / 0.35);
+  --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.5);
 }
-
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #121110;
+    --surface: #1a1917;
+    --surface-2: #23211e;
+    --surface-3: #2c2a26;
+    --ink: #ede7db;
+    --ink-muted: #b4ab9c;
+    --ink-faint: #7d766a;
+    --line: #2f2c28;
+    --line-strong: #46413a;
+    --verified: #3cc9b2;
+    --verified-ink: #8fe6d6;
+    --verified-soft: rgb(60 201 178 / 0.13);
+    --verified-hl: rgb(60 201 178 / 0.22);
+    --verified-hl-strong: rgb(60 201 178 / 0.4);
+    --thrown: #f0a23b;
+    --thrown-ink: #f7c77f;
+    --thrown-soft: rgb(240 162 59 / 0.13);
+    --absent: #968e80;
+    --absent-soft: #24221f;
+    --danger: #f2877c;
+    --danger-soft: rgb(242 135 124 / 0.13);
+    --focus: #7aa7ff;
+    --primary: #ede7db;
+    --primary-ink: #121110;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 14px rgb(0 0 0 / 0.35);
+    --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.5);
   }
 }
 
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-verified: var(--verified);
+  --color-verified-ink: var(--verified-ink);
+  --color-verified-soft: var(--verified-soft);
+  --color-verified-hl: var(--verified-hl);
+  --color-verified-hl-strong: var(--verified-hl-strong);
+  --color-thrown: var(--thrown);
+  --color-thrown-ink: var(--thrown-ink);
+  --color-thrown-soft: var(--thrown-soft);
+  --color-absent: var(--absent);
+  --color-absent-soft: var(--absent-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-focus: var(--focus);
+  --color-sheet: var(--sheet);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+
+  --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+
+  --ease-out-quick: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+html {
+  background: var(--paper);
+}
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--paper);
+  color: var(--ink);
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* One visible focus style everywhere, for keyboard users. */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--verified-hl-strong);
+}
+
+/* Motion: quick and purposeful. Everything collapses to (almost) no motion when
+   the user asks for reduced motion. Components that need a static alternative
+   check the media query themselves (see useReducedMotion). */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 var(--verified-hl-strong); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+.animate-fade-in { animation: fade-in 200ms var(--ease-out-quick) both; }
+.animate-rise-in { animation: rise-in 240ms var(--ease-out-quick) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* pdf.js text layer: an invisible, selectable copy of the page text laid over
