@@ -124,7 +124,7 @@ export function UploadPanel({ session }: { session: ReviewSession }) {
         <p className="mt-2 text-xs text-danger">One file could not be read as a PDF. Reviewing it will fail, but the others will still run.</p>
       )}
       {files.some((f) => { const i = inspections[f.name]; return i?.state === "ok" && !i.hasText; }) && (
-        <p className="mt-2 text-xs text-thrown-ink">A file has no extractable text. It may be a scan, which this tool can&apos;t read.</p>
+        <p className="mt-2 text-xs text-thrown-ink">A file has no text Verbatim can read. It looks like a scan (a picture of pages), and scans are not supported yet. A PDF saved from a word processor will work.</p>
       )}
       {hints.map((m) => (
         <p key={m.message} className="mt-2 rounded-md border border-line bg-surface-2 px-3 py-2 text-xs text-ink-muted" role="note">

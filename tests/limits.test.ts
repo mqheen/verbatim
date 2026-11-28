@@ -62,3 +62,47 @@ test("the allowance is what is left, never negative", () => {
   assert.deepEqual(allowance(3, 10), { used: 3, limit: 10, left: 7, exhausted: false });
   assert.deepEqual(allowance(12, 10), { used: 12, limit: 10, left: 0, exhausted: true });
 });
+
+import { cronAuthorized, dueForDeletion, expiryFor, isExpired, retentionDays, retentionText } from "../src/lib/retention";
+
+test("retention days come from the environment, with a default of 30", () => {
+  assert.equal(retentionDays({}), 30);
+  assert.equal(retentionDays({ VERBATIM_RETENTION_DAYS: "7" }), 7);
+  for (const bad of ["0", "-1", "abc", "", "1.5", "99999"]) assert.equal(retentionDays({ VERBATIM_RETENTION_DAYS: bad }), 30, bad);
+  assert.equal(retentionText(1), "1 day");
+  assert.equal(retentionText(30), "30 days");
+});
+
+test("an expiry date is a whole number of days ahead, and expired means at or before now", () => {
+  const now = new Date("2026-11-28T10:00:00Z");
+  assert.equal(expiryFor(now, 30).toISOString(), "2026-12-28T10:00:00.000Z");
+  assert.equal(isExpired("2026-11-28T10:00:00Z", now), true);
+  assert.equal(isExpired("2026-11-28T10:00:01Z", now), false);
+});
+
+test("only expired documents are due, and their files go with them", () => {
+  const now = new Date("2026-11-28T10:00:00Z");
+  const due = dueForDeletion(
+    [
+      { id: "a", expires_at: "2026-11-01T00:00:00Z", storage_path: "u/r/a.pdf" },
+      { id: "b", expires_at: "2026-12-01T00:00:00Z", storage_path: "u/r/b.pdf" },
+      { id: "c", expires_at: "2026-10-01T00:00:00Z", storage_path: null },
+    ],
+    now,
+  );
+  assert.deepEqual(due.ids, ["a", "c"]);
+  assert.deepEqual(due.paths, ["u/r/a.pdf"]);
+});
+
+test("the scheduled job needs the right secret, and is shut when none is set", () => {
+  const secret = "a-long-random-secret-value";
+  assert.equal(cronAuthorized(`Bearer ${secret}`, secret), true);
+  assert.equal(cronAuthorized(`Bearer ${secret}x`, secret), false);
+  assert.equal(cronAuthorized("Bearer wrong", secret), false);
+  assert.equal(cronAuthorized(secret, secret), false); // not a Bearer header
+  assert.equal(cronAuthorized(null, secret), false);
+  assert.equal(cronAuthorized("Bearer ", secret), false);
+  assert.equal(cronAuthorized(`Bearer ${secret}`, undefined), false);
+  assert.equal(cronAuthorized("Bearer ", ""), false);
+  assert.equal(cronAuthorized("Bearer short", "short"), false); // a short secret is refused outright
+});
