@@ -293,3 +293,19 @@ body {
   .print-report .expl, .print-report .rejected { font-size: 10pt; margin: 2pt 0; color: #55504a; }
   .print-report .rejected { text-decoration: none; }
 }
+
+/* Chart palette (validated with the dataviz validator against the app's
+   surfaces: blue and orange, adjacent pair far apart for all color-vision
+   types). Light orange is under 3:1 on the surface, so every bar also has its
+   value written on it, and the chart has a table version. */
+.viz-root {
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --grid: var(--line);
+  --text-primary: var(--ink);
+  --text-secondary: var(--ink-muted);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root { --series-1: #338ced; --series-2: #e76624; }
+}
+:root[data-theme="dark"] .viz-root { --series-1: #338ced; --series-2: #e76624; }

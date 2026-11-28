@@ -15,6 +15,12 @@ export function AppHeader({ status, help }: { status?: ReactNode; help?: ReactNo
         </Link>
         <div className="ml-2 min-w-0 flex-1">{status}</div>
         <nav aria-label="Main" className="flex items-center gap-1">
+          <Link href="/how-it-works" className="hidden rounded-md px-2.5 py-1.5 text-sm text-ink-muted hover:bg-surface-2 hover:text-ink sm:block">
+            How it works
+          </Link>
+          <Link href="/eval" className="hidden rounded-md px-2.5 py-1.5 text-sm text-ink-muted hover:bg-surface-2 hover:text-ink sm:block">
+            Eval
+          </Link>
           {help}
           <ThemeToggle />
         </nav>

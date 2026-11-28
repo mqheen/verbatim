@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { MockClient } from "../src/lib/mock";
 import { AnthropicClient, type ModelClient } from "../src/lib/model";
+import { buildEvalSummary } from "../src/lib/eval-summary";
 import { reviewDocument } from "../src/lib/review";
 import { getTemplate } from "../src/lib/templates";
 import type { Checklist } from "../src/lib/types";
@@ -132,6 +133,27 @@ async function main() {
     JSON.stringify({ args, model: client.model, contracts: picked.length, overall, byCategory, totalCost, avgLatencyMs: avgLatency, perDoc, cells }, null, 2),
   );
   console.log(`\nFull results saved to ${outPath}`);
+
+  // A small summary that can be committed, which the /eval page shows. Mock
+  // runs never write one, because their numbers mean nothing.
+  if (args.mock) {
+    console.log("Mock run: eval/summary.json was not written.");
+  } else if (ok.length === 0) {
+    console.log("No contract finished: eval/summary.json was not written.");
+  } else {
+    const summary = buildEvalSummary({
+      now: new Date(),
+      model: client.model,
+      contracts: ok.length,
+      failedContracts: perDoc.length - ok.length,
+      questionsPerContract: checklist.items.length,
+      overall,
+      totalCostUsd: totalCost,
+      avgLatencyMs: avgLatency,
+    });
+    writeFileSync("eval/summary.json", JSON.stringify(summary, null, 2) + "\n");
+    console.log("Summary saved to eval/summary.json (small, safe to commit).");
+  }
 }
 
 function row(m: { precision: number | null; recall: number | null; f1: number | null; accuracy: number | null; tp: number; fp: number; fn: number; tn: number }) {

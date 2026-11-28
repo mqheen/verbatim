@@ -87,3 +87,33 @@ test("usage breakdown lists finished documents only", () => {
   ]);
   assert.deepEqual(rows, [{ name: "x.pdf", inputTokens: 10, outputTokens: 5, costUsd: 0.01, latencyMs: 20 }]);
 });
+
+import { buildEvalSummary, chartRows, parseEvalSummary } from "../src/lib/eval-summary";
+
+const m = (p: number | null) => ({ precision: p, recall: p, f1: p, accuracy: p, tp: 1, fp: 0, fn: 0, tn: 1 });
+const run = {
+  now: new Date(Date.UTC(2026, 0, 2)),
+  model: "test-model",
+  contracts: 4,
+  failedContracts: 1,
+  questionsPerContract: 12,
+  overall: { verified: m(0.5), claimed: m(0.25), quoteMatchRate: null, quotesKept: 3, quotesDropped: 2, unsupportedAnswers: 1 },
+  totalCostUsd: 2,
+  avgLatencyMs: 1000,
+};
+
+test("an eval summary is built from the run and validates", () => {
+  const s = buildEvalSummary(run);
+  assert.equal(s.costPerContractUsd, 0.5);
+  assert.equal(s.date, "2026-01-02T00:00:00.000Z");
+  assert.deepEqual(parseEvalSummary(JSON.parse(JSON.stringify(s))), s);
+  assert.equal(buildEvalSummary({ ...run, totalCostUsd: null }).costPerContractUsd, null);
+  assert.deepEqual(chartRows(s).map((r) => [r.key, r.verified, r.claimed]), [["precision", 0.5, 0.25], ["recall", 0.5, 0.25], ["f1", 0.5, 0.25]]);
+});
+
+test("a damaged or foreign summary file is ignored, not shown", () => {
+  assert.equal(parseEvalSummary(null), null);
+  assert.equal(parseEvalSummary({ version: 1 }), null);
+  assert.equal(parseEvalSummary({ ...buildEvalSummary(run), version: 2 }), null);
+  assert.equal(parseEvalSummary({ ...buildEvalSummary(run), contracts: 0 }), null);
+});

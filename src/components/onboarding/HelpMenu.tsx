@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, HelpCircle, Keyboard, Lightbulb } from "lucide-react";
+import { BarChart3, BookOpen, HelpCircle, Keyboard, Lightbulb } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -79,6 +79,10 @@ export function HelpMenu({ onShortcuts, onResetTips }: { onShortcuts: () => void
           <Link role="menuitem" data-menu-item className={item} href="/how-it-works" onClick={() => setOpen(false)}>
             <BookOpen className="h-4 w-4 text-ink-muted" aria-hidden />
             How the quote check works
+          </Link>
+          <Link role="menuitem" data-menu-item className={item} href="/eval" onClick={() => setOpen(false)}>
+            <BarChart3 className="h-4 w-4 text-ink-muted" aria-hidden />
+            How well it works (eval)
           </Link>
         </div>
       )}
