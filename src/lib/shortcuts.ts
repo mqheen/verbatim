@@ -8,6 +8,10 @@ export interface Shortcut {
 export const SHORTCUTS: Shortcut[] = [
   { keys: ["?"], action: "Show keyboard shortcuts" },
   { keys: ["Esc"], action: "Close a dialog or the document viewer" },
+  { keys: ["/"], action: "Search quotes and explanations" },
+  { keys: ["←", "↑", "→", "↓"], action: "Move between answers in the results" },
+  { keys: ["Home", "End"], action: "First or last answer in a row" },
+  { keys: ["Enter"], action: "Open the selected answer" },
 ];
 
 // True when a key press happened while typing, so global shortcuts should not fire.

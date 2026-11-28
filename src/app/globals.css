@@ -30,6 +30,7 @@
   --thrown: #a84f0a; /* amber */
   --thrown-ink: #87400a;
   --thrown-soft: #f8e9d4;
+  --thrown-stripe: rgb(168 79 10 / 0.07);
 
   --absent: #6a6357; /* quiet neutral */
   --absent-soft: #ebe5da;
@@ -69,6 +70,7 @@
   --thrown: #f0a23b;
   --thrown-ink: #f7c77f;
   --thrown-soft: rgb(240 162 59 / 0.13);
+  --thrown-stripe: rgb(240 162 59 / 0.09);
   --absent: #968e80;
   --absent-soft: #24221f;
   --danger: #f2877c;
@@ -100,6 +102,7 @@
     --thrown: #f0a23b;
     --thrown-ink: #f7c77f;
     --thrown-soft: rgb(240 162 59 / 0.13);
+    --thrown-stripe: rgb(240 162 59 / 0.09);
     --absent: #968e80;
     --absent-soft: #24221f;
     --danger: #f2877c;

@@ -1,71 +1,79 @@
+"use client";
+
+import { useRef } from "react";
 import { ScrollHint } from "@/components/workspace/ScrollHint";
 import { AnswerCell } from "./AnswerCell";
-import type { ReviewSession } from "./useReviewSession";
+import { DocHeader } from "./DocHeader";
+import type { GridModel } from "./gridModel";
+import { RunRowStatus } from "./RunRowStatus";
+import { useRovingGrid } from "./useRovingGrid";
 
-export function ResultsTable({ session, fill = false }: { session: ReviewSession; fill?: boolean }) {
-  const { items, results, selected } = session;
-  // The first verified cell, for the first-time tip.
-  let anchor: string | null = null;
-  for (const [name, r] of Object.entries(results)) {
-    if (r.state !== "done") continue;
-    const a = items.map((it) => r.review.answers.find((x) => x.itemId === it.id)).find((x) => x?.status === "found");
-    if (a) {
-      anchor = `${name}:${a.itemId}`;
-      break;
-    }
-  }
+// Documents as rows, questions as columns. Arrow keys move between cells and
+// Enter opens one. Filtered-out cells are shown faintly and skipped.
+export function ResultsTable({ model, fill = false }: { model: GridModel; fill?: boolean }) {
+  const { docs, cols } = model;
+  const container = useRef<HTMLDivElement>(null);
+  const grid = useRovingGrid(container, docs.length, cols.length, model.matchAt);
+
   return (
-    <ScrollHint label="Results table" className={fill ? "h-full max-h-full overflow-hidden rounded-lg border border-line bg-surface" : "max-h-[75vh] overflow-hidden rounded-lg border border-line bg-surface"}>
-      <table className="w-full border-separate border-spacing-0 text-sm">
-        <thead className="sticky top-0 z-20">
-          <tr>
-            <th scope="col" className="sticky left-0 z-10 w-28 min-w-28 border-b sm:w-40 sm:min-w-40 border-line bg-surface-2 px-3 py-2 text-left align-bottom font-medium text-ink">
-              Document
-            </th>
-            {items.map((it) => (
-              <th key={it.id} scope="col" className="w-52 min-w-48 border-b border-line bg-surface-2 px-3 py-2 text-left align-bottom text-xs leading-snug font-medium text-ink-muted">
-                {it.question}
+    <ScrollHint
+      label="Results table"
+      className={fill ? "h-full max-h-full overflow-hidden rounded-lg border border-line bg-surface" : "max-h-[75vh] overflow-hidden rounded-lg border border-line bg-surface"}
+    >
+      <div ref={container} onKeyDown={grid.onKeyDown}>
+        <table className="w-full border-separate border-spacing-0 text-sm">
+          <caption className="sr-only">Answers for each document. Use the arrow keys to move between answers and Enter to open one.</caption>
+          <thead className="sticky top-0 z-20">
+            <tr>
+              <th scope="col" className="sticky left-0 z-10 w-36 min-w-36 border-b border-line bg-surface-2 px-3 py-2 text-left align-bottom font-medium text-ink sm:w-52 sm:min-w-52">
+                Document
               </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {Object.entries(results).map(([name, r]) => (
-            <tr key={name}>
-              <th scope="row" className="sticky left-0 z-10 border-b border-line bg-surface px-3 py-2 text-left align-top font-medium text-ink">
-                <div className="max-w-24 truncate sm:max-w-40" title={name}>
-                  {name}
-                </div>
-                {r.state === "done" && (
-                  <div className="text-xs font-normal text-ink-muted">
-                    {r.review.pageCount} page{r.review.pageCount === 1 ? "" : "s"}
-                  </div>
-                )}
-              </th>
-              {r.state === "done" ? (
-                items.map((it) => {
-                  const a = r.review.answers.find((x) => x.itemId === it.id);
-                  const isSel = selected?.file === name && selected.itemId === it.id;
-                  return (
-                    <td key={it.id} className="border-b border-line p-1 align-top">
-                      <AnswerCell
-                        answer={a}
-                        selected={isSel}
-                        hintAnchor={anchor === `${name}:${it.id}`}
-                        onClick={() => session.setSelected({ file: name, itemId: it.id })}
-                      />
-                    </td>
-                  );
-                })
-              ) : (
-                <td colSpan={items.length} className="border-b border-line px-3 py-2 text-sm text-ink-muted">
-                  {r.state === "error" ? <span className="text-danger">{r.error}</span> : r.state === "running" ? "Reviewing..." : "Waiting"}
-                </td>
-              )}
+              {cols.map((it, c) => (
+                <th key={it.id} scope="col" className="w-56 min-w-52 border-b border-line bg-surface-2 px-2.5 py-2 text-left align-bottom text-xs leading-snug font-medium text-ink-muted">
+                  <span className="mr-1 text-ink-faint tabular-nums">{model.numberOf(c)}.</span>
+                  {it.question}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {docs.map(([name, r], row) => (
+              <tr key={name}>
+                <th scope="row" className="sticky left-0 z-10 border-b border-line bg-surface px-3 py-2.5 text-left align-top text-ink">
+                  <DocHeader name={name} result={r} />
+                </th>
+                {r.state === "done" ? (
+                  cols.map((it, col) => {
+                    const a = model.answerAt(row, col);
+                    return (
+                      <td key={it.id} className="border-b border-line p-1.5 align-top" onFocus={() => grid.onFocusCell(row, col)}>
+                        {a ? (
+                          <AnswerCell
+                            answer={a}
+                            dimmed={!model.matchAt(row, col)}
+                            selected={model.isSelected(row, col)}
+                            onOpen={() => model.open(row, col)}
+                            tabIndex={grid.tabIndexFor(row, col)}
+                            hintAnchor={model.anchor?.row === row && model.anchor.col === col}
+                            pos={{ row, col }}
+                          />
+                        ) : (
+                          <div className="px-2 py-1.5 text-xs text-ink-muted">Not asked</div>
+                        )}
+                      </td>
+                    );
+                  })
+                ) : (
+                  <td colSpan={Math.max(cols.length, 1)} className="border-b border-line px-3 py-3 align-top">
+                    <RunRowStatus result={r} />
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {cols.length === 0 && <p className="px-4 py-8 text-center text-sm text-ink-muted">No answers match. Clear the filter or search to see everything.</p>}
+      </div>
     </ScrollHint>
   );
 }

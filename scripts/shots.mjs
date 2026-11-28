@@ -22,6 +22,18 @@ const scenarios = {
     await page.locator("[data-cell-status=found]").first().waitFor({ timeout: 30000 });
     await page.waitForTimeout(800);
   },
+  async matrix(page) {
+    await scenarios.results(page);
+    await page.getByRole("tab", { name: /Matrix/ }).click();
+    await page.locator("[data-cell-status]").first().hover();
+    await page.waitForTimeout(300);
+  },
+  async filtered(page) {
+    await scenarios.results(page);
+    await page.getByRole("tab", { name: /^Found/ }).click();
+    await page.locator("[data-cell-status=found]").first().focus();
+    await page.waitForTimeout(300);
+  },
   async detail(page) {
     await scenarios.results(page);
     await page.locator("[data-cell-status=found]").first().click();

@@ -108,3 +108,18 @@ Screenshots: working shots go to `docs/screenshots/work/` (gitignored). A few fi
 - **ScrollHint:** a fade and an arrow on whichever side has hidden columns. Clicking it scrolls. The arrow pulses twice, and not at all under reduced motion. Question headers wrap.
 - **Checked:** the first-time hint now appears and points at the first verified cell, because the table is in view. Screenshots taken at 1440 and 390, light and dark.
 - **Follow-up for Phase 4:** at 390px the table shows only one question at a time, so I'll add a stacked list view for narrow screens.
+
+### Phase 4: Results table and answer cells (done)
+
+- **Cells** (`AnswerCell`): pointer cursor, a 1px hover lift (none under reduced motion), a "View in PDF →" or "See details →" label on hover and keyboard focus, and a ring plus `aria-pressed` when selected. All cells have the same height, so rows line up.
+  - **Verified:** a "Verified · p. N" check badge, a two-line serif quote preview, and the one-line explanation.
+  - **Not in document:** a dashed border, an empty-circle icon, and the explanation in a muted style.
+  - **Thrown out:** a triangle icon, a hatched warning background, and "Quote not found in document", with no explanation.
+  The states differ in shape and icon, not just color.
+- **Row headers:** the document name, page count, and three chips ("5 found", "6 not in doc", "1 thrown out"). The full sentence is available to screen readers.
+- **Filters:** All / Found / Not in document / Thrown out tabs, each with a count, plus a search box (`/` focuses it, Esc clears it). While filtering, questions with no match are hidden, and non-matching cells in the remaining columns are shown faintly and skipped by the keyboard. Question numbers keep their original numbering.
+  - **Decision:** search covers verified quotes and the explanations of found and not-in-document answers. It never matches a thrown-out answer's explanation or its rejected quotes (`searchableText`, tested), so search can't surface unverified claims.
+- **Matrix view:** documents by questions as squares, each with an icon as well as a color. Each square has a tooltip ("Q3: ... Found, page 1.") and opens the viewer on click. Tooltips are now fixed to the viewport, so scroll containers never clip them.
+- **Keyboard:** roving tabindex. Arrow keys move between cells, Home and End go to the ends of a row, Enter opens. Empty and filtered-out cells are skipped (`src/lib/grid-nav.ts`, tested). I checked this in a real browser: arrows, End, Enter opens the viewer, Esc closes it, `/` focuses search, and `?` opens the shortcuts dialog.
+- **Narrow screens:** a stacked list (one card per document, questions down the card) replaces the wide table. The matrix toggle works there too.
+- **New pure logic with tests:** `summary.ts` (counts, filters, search, visible columns) and `grid-nav.ts`.
