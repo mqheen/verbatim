@@ -82,6 +82,25 @@ const scenarios = {
     if (await skip.count()) await skip.click();
     await page.waitForTimeout(500);
   },
+  async gallery(page) {
+    await page.goto(BASE + "/");
+    await page.getByRole("button", { name: "Templates" }).click();
+    await page.waitForTimeout(500);
+  },
+  async editor(page) {
+    await page.goto(BASE + "/");
+    await page.getByRole("button", { name: "Remove question 3" }).click();
+    await page.getByRole("button", { name: "Add guidance for question 1", exact: true }).click();
+    await page.getByRole("textbox", { name: "Guidance for question 1", exact: true }).fill("Only count a state or country that is named.");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForTimeout(500);
+  },
+  async mismatch(page) {
+    await page.goto(BASE + "/");
+    await page.locator("input[accept=\"application/pdf\"]").setInputFiles("samples/sample-privacy-policy.pdf");
+    await page.getByText(/looks like a privacy policy/).waitFor({ timeout: 15000 });
+    await page.waitForTimeout(300);
+  },
 };
 
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(scenarios);

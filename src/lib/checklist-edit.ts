@@ -16,4 +16,4 @@ export function cloneTemplate(id: string): Checklist {
   return { ...t, items: t.items.map((i) => ({ ...i })) };
 }
 
-export const MAX_ITEMS = 25;
+export { MAX_ITEMS } from "./checklist-io";

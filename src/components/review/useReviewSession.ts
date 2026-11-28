@@ -2,18 +2,22 @@
 
 import { useMemo, useState } from "react";
 import { cloneTemplate, slug } from "@/lib/checklist-edit";
+import { insertAt, moveItem as moveIn, setGuidance } from "@/lib/checklist-io";
 import { buildCsv, nothingInDocument } from "@/lib/display";
 import { readReviewStream } from "@/lib/review-client";
 import { summarizeRun } from "@/lib/run-status";
 import type { Stage } from "@/lib/stages";
 import { sampleUrl, type Sample } from "@/lib/samples";
-import type { Checklist, DocumentReview } from "@/lib/types";
+import type { Checklist, ChecklistItem, DocumentReview } from "@/lib/types";
 
 export type FileResult =
   | { state: "waiting" }
   | { state: "running"; stage: Stage; mock: boolean }
   | { state: "done"; review: DocumentReview; pages: string[] }
   | { state: "error"; error: string };
+
+// What /api/inspect said about a file, or that it could not be read.
+export type Inspection = { state: "ok"; pageCount: number; hasText: boolean; docType: string | null } | { state: "error"; error: string };
 
 export interface Selected {
   file: string;
@@ -24,7 +28,8 @@ export interface Selected {
 // results. Components only read this and call its actions.
 export function useReviewSession() {
   const [checklist, setChecklist] = useState<Checklist>(() => cloneTemplate("contracts"));
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFilesRaw] = useState<File[]>([]);
+  const [inspections, setInspections] = useState<Record<string, Inspection>>({});
   const [results, setResults] = useState<Record<string, FileResult>>({});
   const [running, setRunning] = useState(false);
   const [selected, setSelected] = useState<Selected | null>(null);
@@ -33,6 +38,41 @@ export function useReviewSession() {
   const [sampleError, setSampleError] = useState<string | null>(null);
 
   const items = checklist.items;
+
+  // Free server-side look at each PDF: page count and a document type guess.
+  // It is only a convenience, so a failure is shown but never blocks a review.
+  async function inspectFiles(list: File[]) {
+    for (const f of list) {
+      try {
+        const body = new FormData();
+        body.append("file", f);
+        const res = await fetch("/api/inspect", { method: "POST", body });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+        setInspections((m) => ({ ...m, [f.name]: { state: "ok", pageCount: data.pageCount, hasText: data.hasText, docType: data.docType } }));
+      } catch (err) {
+        setInspections((m) => ({ ...m, [f.name]: { state: "error", error: err instanceof Error ? err.message : String(err) } }));
+      }
+    }
+  }
+  function setFiles(list: File[]) {
+    setFilesRaw(list);
+    setInspections({});
+    void inspectFiles(list);
+  }
+
+  function replaceChecklist(c: Checklist) {
+    setChecklist(c);
+  }
+  function moveItem(from: number, to: number) {
+    setChecklist((c) => ({ ...c, items: moveIn(c.items, from, to) }));
+  }
+  function updateGuidance(idx: number, guidance: string) {
+    setChecklist((c) => ({ ...c, items: setGuidance(c.items, idx, guidance) }));
+  }
+  function insertItem(idx: number, item: ChecklistItem) {
+    setChecklist((c) => ({ ...c, items: insertAt(c.items, idx, item) }));
+  }
 
   function chooseTemplate(id: string) {
     setChecklist(cloneTemplate(id));
@@ -64,7 +104,8 @@ export function useReviewSession() {
       const file = new File([await res.blob()], sample.file, { type: "application/pdf" });
       const next = cloneTemplate(sample.template);
       setChecklist(next);
-      setFiles([file]);
+      setFilesRaw([file]);
+      void inspectFiles([file]);
       setResults({});
       setSelected(null);
       if (opts.run) void runWith([file], next);
@@ -160,6 +201,11 @@ export function useReviewSession() {
     items,
     files,
     setFiles,
+    inspections,
+    replaceChecklist,
+    moveItem,
+    updateGuidance,
+    insertItem,
     results,
     running,
     selected,

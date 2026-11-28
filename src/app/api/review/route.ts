@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { parseChecklist } from "@/lib/checklist-io";
 import { MockClient } from "@/lib/mock";
 import { AnthropicClient, type ModelClient } from "@/lib/model";
 import { pdfToPages } from "@/lib/pdf";
@@ -10,23 +10,6 @@ import { encodeEvent, type ReviewEvent } from "@/lib/stages";
 export const maxDuration = 300;
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
-
-const ChecklistSchema = z.object({
-  id: z.string().max(60),
-  name: z.string().max(100),
-  description: z.string().max(300).default(""),
-  items: z
-    .array(
-      z.object({
-        id: z.string().regex(/^[a-z0-9_]{1,40}$/),
-        question: z.string().trim().min(3).max(300),
-        guidance: z.string().max(300).optional(),
-        cuadCategory: z.string().optional(),
-      }),
-    )
-    .min(1)
-    .max(25),
-});
 
 function getClient(): ModelClient {
   if (process.env.VERBATIM_MOCK === "1") return new MockClient();
@@ -46,14 +29,14 @@ export async function POST(req: Request) {
     if (file.size > MAX_FILE_BYTES) return Response.json({ error: "File is larger than 20 MB." }, { status: 400 });
     if (typeof checklistRaw !== "string") return Response.json({ error: "No checklist." }, { status: 400 });
 
-    const parsed = ChecklistSchema.safeParse(JSON.parse(checklistRaw));
-    if (!parsed.success) {
-      return Response.json({ error: "Checklist is invalid: " + parsed.error.issues[0]?.message }, { status: 400 });
+    let raw: unknown;
+    try {
+      raw = JSON.parse(checklistRaw);
+    } catch {
+      return Response.json({ error: "Checklist is not valid JSON." }, { status: 400 });
     }
-    const ids = parsed.data.items.map((i) => i.id);
-    if (new Set(ids).size !== ids.length) {
-      return Response.json({ error: "Checklist item ids must be unique." }, { status: 400 });
-    }
+    const parsed = parseChecklist(raw);
+    if (!parsed.ok) return Response.json({ error: "Checklist is invalid: " + parsed.error }, { status: 400 });
 
     // From here the answer is streamed, one JSON event per line, so the page
     // can show each stage when it really starts. Problems with the request
@@ -78,7 +61,7 @@ export async function POST(req: Request) {
           } catch {
             throw new Error(`Could not read "${file.name}" as a PDF.`);
           }
-          const review = await reviewDocument({ name: file.name, pages }, parsed.data, getClient(), {
+          const review = await reviewDocument({ name: file.name, pages }, parsed.checklist, getClient(), {
             onStage: (stage) => send({ type: "stage", stage, mock }),
             signal: req.signal,
           });

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { decodeShare } from "@/lib/checklist-io";
 import { AppHeader } from "@/components/AppHeader";
 import { FirstHint } from "@/components/onboarding/FirstHint";
 import { HelpMenu } from "@/components/onboarding/HelpMenu";
@@ -9,7 +10,7 @@ import { HowCheckWorks } from "@/components/onboarding/HowCheckWorks";
 import { ShortcutsDialog } from "@/components/onboarding/ShortcutsDialog";
 import { useHotkey } from "@/components/onboarding/useHotkey";
 import { useTips } from "@/components/onboarding/useTips";
-import { ToastProvider } from "@/components/ui/Toast";
+import { ToastProvider, useToast } from "@/components/ui/Toast";
 import { useMediaQuery } from "@/components/ui/useMediaQuery";
 import { HeaderStatus } from "@/components/workspace/HeaderStatus";
 import { Workspace } from "@/components/workspace/Workspace";
@@ -18,6 +19,26 @@ import { DetailPanel } from "./review/DetailPanel";
 import { ResultsSection } from "./review/ResultsSection";
 import { UploadPanel } from "./review/UploadPanel";
 import { useReviewSession, type Selected } from "./review/useReviewSession";
+
+// Loads a checklist from a share link (#c=...) once, validating it first. The
+// hash is removed afterwards so a refresh doesn't load it again.
+function ShareLinkLoader({ onLoad }: { onLoad: (c: import("@/lib/types").Checklist) => void }) {
+  const toast = useToast();
+  useEffect(() => {
+    const r = decodeShare(window.location.hash);
+    if (!r) return;
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (r.ok) {
+      onLoad(r.checklist);
+      toast({ title: "Loaded a shared checklist", description: `"${r.checklist.name}", ${r.checklist.items.length} questions. Read them before you run it.`, tone: "info", durationMs: 9000 });
+    } else {
+      toast({ title: "Could not load that link", description: r.error, tone: "error" });
+    }
+    // runs once on load
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+}
 
 // The page shell. Before any run it shows the landing page (hero, setup,
 // explainer). Once results exist it switches to the three-zone workspace.
@@ -58,6 +79,7 @@ export default function ReviewApp() {
 
   return (
     <ToastProvider>
+      <ShareLinkLoader onLoad={session.replaceChecklist} />
       <AppHeader
         status={<HeaderStatus summary={session.runSummary} mock={session.mock} />}
         help={<HelpMenu onShortcuts={() => setShortcutsOpen(true)} onResetTips={tips.reset} />}
