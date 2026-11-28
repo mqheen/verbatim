@@ -183,6 +183,21 @@ body {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+/* Inside tight groups (rows, tabs, count cells) the ring is drawn inward so a
+   neighbouring panel or an overflow clip never cuts it off. */
+.ledger-row:focus-visible,
+[role="tab"]:focus-visible,
+[role="group"] > button:focus-visible,
+[role="slider"]:focus-visible,
+[role="option"]:focus-visible {
+  outline-offset: -2px;
+}
+/* Text fields get a heavier ring and a solid edge, like a focused field on a form. */
+input:focus-visible,
+textarea:focus-visible {
+  outline-offset: 0;
+  border-color: var(--focus);
+}
 
 ::selection {
   background: var(--verified-hl-strong);

@@ -34,10 +34,10 @@ export default function EvalPage() {
       </p>
 
       {!summary ? (
-        <Card className="mt-10">
-          <EmptyState title="No evaluation has been committed yet" icon={<BarChart3 className="h-8 w-8" aria-hidden />} className="py-12">
+        <div className="mt-10">
+          <EmptyState kicker="No data yet" title="No evaluation has been committed yet" icon={<BarChart3 className="h-7 w-7" aria-hidden />}>
             <p>This page shows real results from a file, and never placeholder numbers. To make one:</p>
-            <ol className="mx-auto mt-3 max-w-md list-decimal space-y-1.5 pl-5 text-left">
+            <ol className="mt-3 max-w-md list-decimal space-y-1.5 pl-5">
               <li>
                 Run <code className="rounded bg-surface-2 px-1 py-0.5 font-mono text-xs">npm run eval -- --limit 10</code>. This calls the Claude API and costs money, and the script prints the cost at the end.
               </li>
@@ -48,13 +48,13 @@ export default function EvalPage() {
             </ol>
             <p className="mt-3">A dry run with <code className="rounded bg-surface-2 px-1 py-0.5 font-mono text-xs">--mock</code> is free, but never writes a summary, because its numbers mean nothing.</p>
           </EmptyState>
-        </Card>
+        </div>
       ) : (
         <>
           <div className="mt-10 grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat label="Contracts evaluated" value={String(summary.contracts)} note={summary.failedContracts ? `${summary.failedContracts} failed and are not counted` : `${summary.questionsPerContract} questions each`} />
             <Stat label="Cost per contract" value={summary.costPerContractUsd === null ? "n/a" : formatCost(summary.costPerContractUsd)} note={summary.costPerContractUsd === null ? "No price for this model" : `${(summary.avgLatencyMs / 1000).toFixed(1)}s on average`} />
-            <Stat label="Quotes thrown out" value={String(summary.quotesDropped)} note={`${summary.quotesKept} kept. ${summary.unsupportedAnswers} {summary.unsupportedAnswers === 1 ? "answer" : "answers"} had no real quote.`} />
+            <Stat label="Quotes thrown out" value={String(summary.quotesDropped)} note={`${summary.quotesKept} kept. ${summary.unsupportedAnswers} ${summary.unsupportedAnswers === 1 ? "answer" : "answers"} had no real quote.`} />
             <Stat label="Run" value={summary.model} note={new Date(summary.date).toISOString().slice(0, 10)} />
           </div>
           <div className="mt-6">

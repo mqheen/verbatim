@@ -24,6 +24,7 @@ export function useToast() {
 
 const ICONS = { success: CheckCircle2, error: AlertTriangle, info: Info };
 const TONES = { success: "text-verified", error: "text-danger", info: "text-ink-muted" };
+const EDGE = { success: "border-l-verified", error: "border-l-danger", info: "border-l-line-strong" };
 
 // Toasts appear bottom right and are announced politely to screen readers.
 // Errors stay until dismissed; others go away after a few seconds.
@@ -52,7 +53,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => {
           const Icon = ICONS[t.tone ?? "info"];
           return (
-            <div key={t.id} className="pointer-events-auto flex animate-rise-in gap-3 rounded-lg border border-line bg-surface p-3 text-sm shadow-lg">
+            <div key={t.id} className={cn("pointer-events-auto flex animate-rise-in gap-3 border border-l-4 border-rule bg-surface p-3 text-sm shadow-lg", EDGE[t.tone ?? "info"])}>
               <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", TONES[t.tone ?? "info"])} aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-ink">{t.title}</p>
@@ -60,7 +61,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 {t.action && (
                   <button
                     type="button"
-                    className="mt-1.5 text-sm font-medium text-verified underline underline-offset-2"
+                    className="label mt-1.5 text-verified-ink underline underline-offset-2"
                     onClick={() => {
                       t.action!.onClick();
                       dismiss(t.id);

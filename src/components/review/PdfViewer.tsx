@@ -129,6 +129,10 @@ function PageView({
 
   useEffect(() => {
     if (!near) return;
+    // The page is about to be drawn again (new size or new text). Drop the old
+    // measurements so a tint measured at the old size is never shown in the wrong place.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setInfo(null);
     let cancelled = false;
     let cleanup = () => {};
     (async () => {

@@ -4,8 +4,9 @@ import { EmptyState } from "@/components/ui/EmptyState";
 
 export default function NotFound() {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 items-center">
+    <main className="mx-auto flex w-full max-w-xl flex-1 items-center px-4">
       <EmptyState
+        kicker="404"
         title="That page doesn't exist"
         action={
           <Link href="/" className={buttonClasses("primary", "md")}>

@@ -202,10 +202,10 @@ function ReviewAppInner() {
         status={<HeaderStatus summary={session.runSummary} mock={session.mock} breakdown={usageBreakdown(Object.entries(results))} />}
         help={
           <>
-            <button type="button" onClick={() => setPaletteOpen(true)} className="label hidden items-center gap-1.5 border border-line-strong px-2 py-1 hover:bg-surface-2 hover:text-ink sm:flex" aria-label="Open the command palette">
+            <button type="button" onClick={() => setPaletteOpen(true)} className="label hidden items-center gap-1.5 border border-line-strong px-2 py-1 hover:bg-surface-2 hover:text-ink lg:flex" aria-label="Open the command palette">
               Commands <kbd className="font-mono text-[10px]">Ctrl K</kbd>
             </button>
-            <HelpMenu onShortcuts={() => setShortcutsOpen(true)} onResetTips={tips.reset} />
+            <HelpMenu onShortcuts={() => setShortcutsOpen(true)} onResetTips={tips.reset} onCommands={() => setPaletteOpen(true)} />
           </>
         }
       />

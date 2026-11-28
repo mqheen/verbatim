@@ -315,3 +315,12 @@ The brief's connector lines are not built, by your choice. Five interactions are
 5. **Keyboard-first.** Added `j` and `k` (next and previous answer), `1` `2` `3` (filter by state, again to clear), `a` (focus Ask another), `c` (copy citation), on top of Ctrl+K, `/`, arrows in the ledger and Esc. The shortcuts dialog lists them. An e2e test does a whole review with the keyboard only: run, step, filter, copy, ask, open the shortcuts dialog.
 
 New tests: `features.test.ts` (ask-more merge, compare rows, citation, session budget and parsing), and `e2e/features.spec.ts` (five scenarios).
+
+## Phase 4: Polish and details (done)
+
+- **Voice:** short, specific, no marketing. Labels are mono caps, sentences are plain. Checked the header, toasts, empty states and errors for the same tone.
+- **States in the new style:** `EmptyState` is a left-aligned panel with a mono kicker and registration marks (used by 404, the error page and the Eval empty state). Toasts have a square edge colored by tone. Dialogs and menus use the same ruled frame.
+- **Focus:** a 2px ring in the accent color everywhere. Inside tight groups (ledger rows, tabs, count cells, the minimap, palette options) it is drawn inward so a neighbouring panel never cuts it. Text fields get a solid accent edge as well.
+- **Sweep:** home, results, viewer, compare, palette, replay, Eval and 404 at 1440, 1024, 768 and 390, light and dark, and the results at 1440 and 390 with reduced motion (numbers are static, nothing animates). Fixed from looking: the header was too crowded at 768 (the Commands button now shows from 1024 up and the Help menu has the same item), a literal `{...}` in the Eval summary text (a template string bug), the 404 panel not filling its width.
+- **Bug found and fixed:** after the viewer resized, the PDF tint could be drawn at the old size for a moment, one line off. A page now drops its measured highlight boxes the moment it starts drawing again, so a stale tint is never shown in the wrong place.
+- **Known soft spots:** at 1024 the ledger is narrow while the viewer is open, so quotes wrap a lot (it works, it is just tall). The loupe is soft on a non-retina screen.

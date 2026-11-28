@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, BookOpen, HelpCircle, Keyboard, Lightbulb } from "lucide-react";
+import { BarChart3, BookOpen, Command, HelpCircle, Keyboard, Lightbulb } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -9,7 +9,7 @@ import { Kbd } from "@/components/ui/Kbd";
 const item = "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-ink hover:bg-surface-2 focus-visible:bg-surface-2";
 
 // A small menu: shortcuts, show tips again, and the explainer page.
-export function HelpMenu({ onShortcuts, onResetTips }: { onShortcuts: () => void; onResetTips: () => void }) {
+export function HelpMenu({ onShortcuts, onResetTips, onCommands }: { onShortcuts: () => void; onResetTips: () => void; onCommands?: () => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -50,7 +50,22 @@ export function HelpMenu({ onShortcuts, onResetTips }: { onShortcuts: () => void
         <HelpCircle className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Help</span>
       </Button>
       {open && (
-        <div role="menu" aria-label="Help" className="absolute right-0 z-50 mt-1.5 w-60 animate-rise-in rounded-lg border border-line bg-surface p-1 shadow-lg">
+        <div role="menu" aria-label="Help" className="absolute right-0 z-50 mt-1.5 w-60 animate-rise-in border border-rule bg-surface p-1 shadow-lg">
+          {onCommands && (
+            <button
+              role="menuitem"
+              data-menu-item
+              className={item}
+              onClick={() => {
+                setOpen(false);
+                onCommands();
+              }}
+            >
+              <Command className="h-4 w-4 text-ink-muted" aria-hidden />
+              <span className="flex-1">Commands</span>
+              <Kbd>Ctrl K</Kbd>
+            </button>
+          )}
           <button
             role="menuitem"
             data-menu-item
