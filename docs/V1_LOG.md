@@ -1,0 +1,97 @@
+# Verbatim 1.0 log
+
+Working notes for `docs/V1_BRIEF.md`. The plan comes first. After it, one entry per phase.
+
+## Ground rules I am working under
+
+- `src/lib/verify.ts` and `eval/cuad.ts` are protected. Nothing here edits them.
+- No real Claude calls without permission. Development and e2e use the mock model (`VERBATIM_MOCK=1`, empty `ANTHROPIC_API_KEY`).
+- The Supabase secret key and the Anthropic key are server-only. A test will fail the build if either appears in the client bundle (Phase 9).
+- Never log document text, quotes or file names. Logs carry IDs, counts, timings and errors only.
+- Default deny: RLS on every table and on storage. Anything that crosses users goes through server code or a narrow `security definer` function.
+- The default screen keeps at most about 10 controls (the existing e2e test). The account menu has to fit inside that budget.
+- Recruiters never meet a login wall: the live quote check and the saved sample results work with no account, exactly as now.
+
+## Facts checked against the current docs
+
+- This Next.js (16) renamed middleware to **`proxy.ts`** (`export function proxy`, same folder level as `app`, or in `src`). It is where Supabase's session refresh goes. Source: `node_modules/next/dist/docs/01-app/01-getting-started/16-proxy.md`.
+- With `cacheComponents` on, anything that reads the session cookie runs at request time, so it cannot be in the static shell. Authenticated UI streams in behind `<Suspense>`. Source: `.../02-guides/authentication-with-cache-components.md`. The landing page stays static; only the account menu and signed-in pages are dynamic.
+- Supabase's current server-side auth package is **`@supabase/ssr`** with `@supabase/supabase-js`. The proxy refreshes the session by calling **`supabase.auth.getClaims()`** (it validates the JWT signature; `getSession()` is not trusted on the server). Source: supabase.com/docs/guides/auth/server-side/creating-a-client.
+- Key names are now **`NEXT_PUBLIC_SUPABASE_URL`** and **`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`** (`sb_publishable_...`) for the browser, and a **secret key** (`sb_secret_...`) for servers. The older `anon` and `service_role` keys still work until the end of 2026 but are not used here. Source: supabase.com/docs/guides/getting-started/migrating-to-new-api-keys.
+- For Google sign-in, the redirect URI registered in Google Cloud is Supabase's callback, `https://<project-ref>.supabase.co/auth/v1/callback`. The app's own return route (`/auth/callback`) goes in Supabase's redirect allow list, not in Google. Source: supabase.com/docs/guides/auth/social-sign-in/auth-google.
+
+## Plan
+
+### Schema
+
+All tables are in `public`, all have RLS enabled, and clients get no privileges beyond what a policy allows. `user_id` is repeated on child tables so each policy is a single cheap comparison (`user_id = (select auth.uid())`, wrapped in `select` so Postgres evaluates it once per query).
+
+| Table | Purpose | Notes |
+| --- | --- | --- |
+| `profiles` | One per user: `id` (= `auth.users.id`, cascade), `display_name`, `created_at`, `is_admin` | Created by a trigger on sign-up. Users may update only `display_name` (column-level grant), so `is_admin` can only be set by the database owner. |
+| `checklists` | A user's saved checklists: `name`, `description`, `items jsonb`, `updated_at` | Items are validated by the same schema as today (`parseChecklist`) in server code, and size-limited by a check constraint. |
+| `reviews` | One review session: `title`, `checklist jsonb` (a snapshot, so editing a saved checklist never changes an old review), `status`, timestamps | |
+| `documents` | One per uploaded PDF: `file_name`, `storage_path`, `page_count`, `size_bytes`, `pages jsonb` (extracted page text), `status`, `error`, `expires_at` | Cascade from `reviews`. `expires_at` drives retention. |
+| `answers` | Verified result per document and question: `item_id`, `status`, `quotes jsonb`, `dropped_quotes jsonb`, `explanation`, `readout jsonb` | Unique on `(document_id, item_id)`. Written only after the server ran `verify.ts`. |
+| `usage` | One row per model call: `user_id`, `document_id`, `model`, tokens, `cost_usd`, `latency_ms`, `day`, `state` | Survives deleting a document (`on delete set null`) so spending history stays true. If an account is deleted, `user_id` is set to null: the row keeps only counts and cost, never content. Clients can read their own rows and write none. |
+| `share_links` | `token` (32 random bytes, base64url), `review_id`, `include_pdf`, `show_owner`, `expires_at`, `revoked_at` | Owner can create, read, revoke, delete. Public reads go through a function, below. |
+
+Storage: a private bucket `pdfs`, 20 MB limit, PDF mime type only, paths `{user_id}/{review_id}/{document_id}.pdf`.
+
+### Policies
+
+- Every table: explicit `select`, `insert`, `update`, `delete` policies for `authenticated` only, each limited to `user_id = (select auth.uid())`. No policy for `anon`. Inserts also check that the parent row (review, document) belongs to the same user, so a user cannot attach a row to someone else's review.
+- `usage`: select own only. No insert, update or delete policy, so only server code (secret key) or a `security definer` function can write.
+- `profiles`: select own, update own, with `update` granted only on `display_name`. No insert or delete policy (trigger and cascade do those).
+- `storage.objects`: policies on bucket `pdfs` allow select, insert, update and delete only when the first folder of the path equals the caller's `auth.uid()`.
+- Cross-user access is limited to three narrow, reviewed paths, each with a fixed `search_path` and a written purpose:
+  1. `shared_review(token)`: returns one review's questions, answers and verified quotes if the token exists, is not revoked and has not expired. Granted to `anon`. It returns no user id, and returns the owner's display name only if `show_owner` is set.
+  2. `claim_review_slot(...)`: the atomic quota check (Phase 4). Server only.
+  3. Admin aggregates (Phase 8): `admin_stats()` checks `is_admin` itself and returns counts and sums only.
+
+### Limits (Phase 4)
+
+The decision is a pure TypeScript function (`decideLimits`), tested. The atomic part is SQL: `claim_review_slot` takes a per-user advisory lock, counts the user's documents for the UTC day and the global calls for the day, and inserts a `usage` row in state `reserved` in the same transaction, so two simultaneous requests cannot both slip under a limit. A call that fails before the model is reached is released; one that reached the model is counted. Variables: documents per user per day (default 10), pages per document (60), file size (20 MB), global model calls per day.
+
+### Routes
+
+| Route | What it does |
+| --- | --- |
+| `proxy.ts` | Refreshes the Supabase session cookie (`getClaims()`). Does no authorization itself. |
+| `GET /auth/callback` | Exchanges the Google code for a session, then redirects to a same-origin path only. |
+| `POST /auth/signout` | Ends the session. |
+| `/history`, `/history/[id]` | Saved reviews: list, rename, delete, reopen with the PDF viewer (short-lived signed URL). |
+| `/usage` | The user's remaining allowance and reset time. |
+| `/settings` | Account: download my data, delete my account. |
+| `/privacy` | Plain-language privacy page. |
+| `/s/[token]` | Read-only shared review, rendered on the server. |
+| `/admin` | Owner dashboard, gated by `is_admin` on the server. |
+| `POST /api/review` | Extended: signed-in uploads check limits, store the PDF and text, save answers as they finish. Signed-out and demo behaviour is unchanged. |
+| `GET /api/cron/retention` | Deletes expired PDFs and rows. Protected by `CRON_SECRET`. |
+
+Every route handler validates input with zod, checks authentication, and checks ownership. A test-only login (`/auth/test-login`) exists only when `VERBATIM_E2E_AUTH=1` and it refuses to run on Vercel or in a production build; a unit test proves that.
+
+### Risks and how I am handling them
+
+| Risk | Handling |
+| --- | --- |
+| The secret key leaks to the browser | Only imported in `src/lib/supabase/admin.ts` (marked `server-only`). A test greps the built client bundle for the key's prefix and fails if found. |
+| RLS mistakes expose data | Default deny, explicit per-operation policies, and a two-user test script that tries to read, change and delete user A's rows and files as user B. |
+| Quota races or bypass | Atomic SQL claim, server-side only, pure decision function with tests. |
+| Orphaned files after deleting rows | Deletion goes through server code that removes the storage object first, then the row. The retention job does the same. Tested. |
+| Free tier limits | The free plan has small database and storage quotas and may pause an idle project (check the current plan page). Page text is stored once per document, retention keeps it small, and the deploy guide says how to check usage. |
+| Google consent screen "Testing" mode | Testing mode only allows listed test users and short-lived sessions. `docs/SETUP_SUPABASE.md` covers publishing it (only basic scopes are requested, which normally needs no Google review). |
+| Session reads and `cacheComponents` | The landing page stays static. Only the account menu and signed-in pages read the session, behind `<Suspense>`. |
+| An e2e test hitting a real database | Test users have an `e2e-` prefix, are created and deleted by the test, and the guide suggests (optionally) a second free project just for tests. |
+| Logging document content | Server code logs only ids, counts, timings and error messages. A test greps the route code for logging of request bodies. |
+| The in-memory demo limiter does not span serverless instances | Signed-in limits are in the database (exact). The demo limiter stays as a second guard for signed-out visitors, and the guide says to set a spend limit in the Anthropic console. |
+
+### Phase checklist
+
+0 Plan and setup guide (this entry) · 1 Database and storage · 2 Sign-in · 3 Saved reviews and history · 4 Limits · 5 Files and retention · 6 Checklists and sharing · 7 Privacy and account controls · 8 Owner dashboard · 9 Hardening · 10 Tests · 11 Deploy and docs.
+
+## Progress
+
+### Phase 0: Plan and setup guide (done)
+
+The plan above, `docs/SETUP_SUPABASE.md`, and the new variables in `.env.example`. Stopped here for the Supabase and Google setup.
