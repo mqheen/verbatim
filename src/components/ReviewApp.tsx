@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { SAMPLES, sampleUrl, type Sample } from "@/lib/samples";
 import { TEMPLATES } from "@/lib/templates";
 import type { Checklist, ChecklistItem, DocumentReview, VerifiedAnswer } from "@/lib/types";
 
@@ -34,6 +35,8 @@ export default function ReviewApp() {
   const [selected, setSelected] = useState<Selected | null>(null);
   const [mock, setMock] = useState(false);
   const [newQuestion, setNewQuestion] = useState("");
+  const [loadingSample, setLoadingSample] = useState<string | null>(null);
+  const [sampleError, setSampleError] = useState<string | null>(null);
 
   const items = checklist.items;
 
@@ -51,6 +54,26 @@ export default function ReviewApp() {
       return { ...c, id: "custom", items: [...c.items, { id, question: q }] };
     });
     setNewQuestion("");
+  }
+
+  // Load one sample PDF and switch to the checklist that fits it. Clears old
+  // results, since they were for a different document and checklist.
+  async function loadSample(sample: Sample) {
+    setLoadingSample(sample.file);
+    setSampleError(null);
+    try {
+      const res = await fetch(sampleUrl(sample));
+      if (!res.ok) throw new Error(`Could not load ${sample.file} (${res.status}).`);
+      const file = new File([await res.blob()], sample.file, { type: "application/pdf" });
+      setChecklist(cloneTemplate(sample.template));
+      setFiles([file]);
+      setResults({});
+      setSelected(null);
+    } catch (err) {
+      setSampleError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingSample(null);
+    }
   }
 
   async function run() {
@@ -217,6 +240,19 @@ export default function ReviewApp() {
               onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
             />
           </label>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            {SAMPLES.map((s) => (
+              <button
+                key={s.file}
+                className="text-sm text-zinc-600 underline underline-offset-2 hover:text-zinc-900 disabled:opacity-40 dark:text-zinc-400 dark:hover:text-zinc-100"
+                onClick={() => loadSample(s)}
+                disabled={running || loadingSample !== null}
+              >
+                {loadingSample === s.file ? "Loading..." : s.label}
+              </button>
+            ))}
+          </div>
+          {sampleError && <p className="mt-1 text-xs text-red-700 dark:text-red-400">{sampleError}</p>}
           {files.length > 0 && (
             <ul className="mt-3 space-y-1 text-sm">
               {files.map((f) => (
