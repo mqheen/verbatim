@@ -6,7 +6,10 @@ import { cn } from "@/components/ui/cn";
 import { Popover } from "@/components/ui/Popover";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { STATUS_LABELS } from "@/lib/display";
+import { pendingItems } from "@/lib/ask-more";
 import { countStatuses, isFiltering, matchCount, type StatusCounts } from "@/lib/summary";
+import { AskBar } from "./AskBar";
+import { CompareView } from "./CompareView";
 import { CountBar } from "./CountBar";
 import { FilterBar } from "./FilterBar";
 import type { ResultsPrefs } from "./useResultsPrefs";
@@ -90,6 +93,8 @@ export function ResultsSection({
           anchorId={firstFoundId}
         />
       ) : null
+    ) : view === "compare" ? (
+      <CompareView results={results} items={items} selected={selected} onSelect={(file, itemId) => session.setSelected({ file, itemId })} />
     ) : view === "matrix" ? (
       <MatrixView model={model} />
     ) : fill ? (
@@ -104,6 +109,12 @@ export function ResultsSection({
         index="02"
         id="results-title"
         right={
+          <>
+            {session.savedAt !== null && (
+              <button type="button" onClick={() => void session.clearSession()} title="Your results and PDFs are saved in this browser only, so a reload does not lose them." className="label border border-line-strong px-2 py-1 hover:bg-surface-2 hover:text-ink">
+                Clear session
+              </button>
+            )}
           <Popover
             label={
               <>
@@ -136,6 +147,7 @@ export function ResultsSection({
               </ul>
             )}
           </Popover>
+          </>
         }
       >
         Results
@@ -156,8 +168,14 @@ export function ResultsSection({
         </div>
       )}
 
+      {doneDocs.length > 0 && (
+        <div className="mt-3">
+          <AskBar onAsk={session.ask} asking={session.asking} onCancel={session.cancelAsk} pendingCount={doneDocs.reduce((n, [, r]) => n + pendingItems(items, r.review).length, 0) > 0 ? Math.max(...doneDocs.map(([, r]) => pendingItems(items, r.review).length)) : 0} />
+        </div>
+      )}
+
       <div className="mt-3">
-        <FilterBar query={query} onQuery={setQuery} view={view} onView={setView} density={density} onDensity={pickDensity} matches={matchCount(reviews, filter, query)} filtering={isFiltering(filter, query)} />
+        <FilterBar query={query} onQuery={setQuery} view={view} onView={setView} density={density} onDensity={pickDensity} matches={matchCount(reviews, filter, query)} filtering={isFiltering(filter, query)} canCompare={doneDocs.length >= 2} />
       </div>
 
       {session.mock && (

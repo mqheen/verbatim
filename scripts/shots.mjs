@@ -82,6 +82,16 @@ const scenarios = {
     if (await skip.count()) await skip.click();
     await page.waitForTimeout(500);
   },
+  async compare(page) {
+    await page.goto(BASE + "/");
+    const buf = (await import("node:fs")).readFileSync("samples/sample-services-agreement.pdf");
+    await page.locator("input[accept=\"application/pdf\"]").setInputFiles(["Services Agreement.pdf", "Services Agreement v2.pdf"].map((name) => ({ name, mimeType: "application/pdf", buffer: buf })));
+    await page.getByRole("button", { name: /^Review 2 documents/ }).click();
+    await page.getByText("2 reviewed").first().waitFor({ timeout: 40000 });
+    await page.getByRole("tab", { name: /Compare/ }).click();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(500);
+  },
   async palette(page) {
     await scenarios.results(page);
     await page.keyboard.press("Control+k");

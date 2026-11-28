@@ -1,12 +1,12 @@
 "use client";
 
-import { AlignJustify, LayoutGrid, List, Rows3, Search, Table2, X } from "lucide-react";
+import { AlignJustify, Columns2, LayoutGrid, List, Rows3, Search, Table2, X } from "lucide-react";
 import { useRef } from "react";
 import { Kbd } from "@/components/ui/Kbd";
 import { Tabs } from "@/components/ui/Tabs";
 import { useHotkey } from "@/components/onboarding/useHotkey";
 
-export type ResultsView = "ledger" | "table" | "matrix";
+export type ResultsView = "ledger" | "table" | "matrix" | "compare";
 export type Density = "comfortable" | "compact";
 
 // Search, the view switch and the density switch. The state filter is the count
@@ -20,6 +20,7 @@ export function FilterBar({
   onDensity,
   matches,
   filtering,
+  canCompare,
 }: {
   query: string;
   onQuery: (q: string) => void;
@@ -29,6 +30,7 @@ export function FilterBar({
   onDensity: (d: Density) => void;
   matches: number;
   filtering: boolean;
+  canCompare: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   useHotkey("/", (e) => {
@@ -75,6 +77,7 @@ export function FilterBar({
           { value: "ledger", label: <><List className="h-3.5 w-3.5" aria-hidden /> Ledger</> },
           { value: "table", label: <><Table2 className="h-3.5 w-3.5" aria-hidden /> Table</> },
           { value: "matrix", label: <><LayoutGrid className="h-3.5 w-3.5" aria-hidden /> Matrix</> },
+          { value: "compare", label: <><Columns2 className="h-3.5 w-3.5" aria-hidden /> Compare</>, disabled: !canCompare },
         ]}
       />
       {view === "ledger" && (

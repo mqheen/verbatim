@@ -5,7 +5,9 @@ import { useEffect, useMemo, useState } from "react";
 import { decodeShare } from "@/lib/checklist-io";
 import { SAMPLES } from "@/lib/samples";
 import { TEMPLATES } from "@/lib/templates";
-import { STATUS_LABELS } from "@/lib/display";
+import { stepAnswer } from "@/lib/answer-nav";
+import { citation, STATUS_LABELS } from "@/lib/display";
+import { copyText } from "@/lib/clipboard";
 import { CommandPalette, type Command } from "@/components/CommandPalette";
 import { AppHeader } from "@/components/AppHeader";
 import { DemoBanner } from "@/components/DemoBanner";
@@ -53,6 +55,7 @@ function ShareLinkLoader({ onLoad }: { onLoad: (c: import("@/lib/types").Checkli
 // explainer). Once results exist it switches to the three-zone workspace.
 function ReviewAppInner() {
   const session = useReviewSession();
+  const toast = useToast();
   const tips = useTips();
   const wide = useMediaQuery("(min-width: 1024px)", true);
   const router = useRouter();
@@ -92,6 +95,37 @@ function ReviewAppInner() {
   const activeName = selected && results[selected.file]?.state === "done" ? selected.file : (doneNames[0] ?? null);
   const activeResult = activeName ? results[activeName] : undefined;
 
+  // Keyboard-first: j and k step through answers, 1 2 3 filter by state, a asks, c copies a citation.
+  const doneReview = activeResult?.state === "done" ? activeResult.review : null;
+  const hotkeysOn = hasResults && !shortcutsOpen && !paletteOpen;
+  const stepSelection = (dir: 1 | -1) => {
+    if (!activeName || !doneReview) return;
+    const cur = selected && selected.file === activeName ? selected.itemId : null;
+    const next = cur ? stepAnswer(items, doneReview.answers, cur, dir, false) : (items[dir === 1 ? 0 : items.length - 1]?.id ?? null);
+    if (next) select({ file: activeName, itemId: next });
+  };
+  const copyCitation = async () => {
+    const a = selected && doneReview && selected.file === activeName ? doneReview.answers.find((x) => x.itemId === selected.itemId) : undefined;
+    const q = a?.quotes[0];
+    if (!q || !activeName) return;
+    const ok = await copyText(citation(activeName, q.page, q.text));
+    toast({ title: ok ? "Citation copied" : "Could not copy", description: ok ? `${activeName}, p. ${q.page}` : "Your browser blocked the clipboard.", tone: ok ? "success" : "error" });
+  };
+  const toggleFilter = (f: "found" | "not_found" | "unsupported") => prefs.setFilter(prefs.filter === f ? "all" : f);
+  useHotkey("j", () => stepSelection(1), hotkeysOn);
+  useHotkey("k", () => stepSelection(-1), hotkeysOn);
+  useHotkey("1", () => toggleFilter("found"), hotkeysOn);
+  useHotkey("2", () => toggleFilter("not_found"), hotkeysOn);
+  useHotkey("3", () => toggleFilter("unsupported"), hotkeysOn);
+  useHotkey("c", () => void copyCitation(), hotkeysOn);
+  useHotkey("a", (e) => {
+    const input = document.getElementById("ask-more");
+    if (input) {
+      e.preventDefault();
+      input.focus();
+    }
+  }, hotkeysOn);
+
   const commands: Command[] = [];
   if (activeName && activeResult?.state === "done") {
     const review = activeResult.review;
@@ -110,8 +144,11 @@ function ReviewAppInner() {
       { id: "view-ledger", group: "View", label: "Ledger view", run: () => prefs.setView("ledger") },
       { id: "view-table", group: "View", label: "Table view", run: () => prefs.setView("table") },
       { id: "view-matrix", group: "View", label: "Matrix view", run: () => prefs.setView("matrix") },
+      ...(doneNames.length >= 2 ? [{ id: "view-compare", group: "View", label: "Compare documents side by side", run: () => prefs.setView("compare") }] : []),
       { id: "dense", group: "View", label: "Compact rows", run: () => prefs.setDensity("compact") },
       { id: "comfy", group: "View", label: "Comfortable rows", run: () => prefs.setDensity("comfortable") },
+      { id: "copy-cite", group: "Copy", label: "Copy a citation for the open answer", hint: "c", run: () => void copyCitation() },
+      { id: "ask", group: "Run", label: "Ask another question", hint: "a", run: () => document.getElementById("ask-more")?.focus() },
       { id: "replay", group: "Run", label: "Replay the quote check", hint: activeName, run: () => window.dispatchEvent(new CustomEvent("verbatim:replay", { detail: activeName })) },
       { id: "csv", group: "Export", label: "Export CSV", run: session.exportCsv },
       { id: "json", group: "Export", label: "Export JSON", run: session.exportJson },
@@ -124,6 +161,7 @@ function ReviewAppInner() {
   if (session.running) commands.push({ id: "cancel", group: "Run", label: "Cancel all running reviews", run: session.cancelAll });
   for (const smp of SAMPLES) commands.push({ id: `sample-${smp.file}`, group: "Run", label: smp.label, keywords: "sample demo", run: () => void session.loadSample(smp, { run: true }) });
   for (const t of TEMPLATES) commands.push({ id: `tpl-${t.id}`, group: "Checklist", label: `Use the ${t.name} checklist`, hint: `${t.items.length} questions`, run: () => session.chooseTemplate(t.id) });
+  if (session.savedAt !== null) commands.push({ id: "clear-session", group: "Session", label: "Clear the saved session", hint: "this browser", run: () => void session.clearSession() });
   commands.push(
     { id: "theme-light", group: "Theme", label: "Light theme", run: () => window.dispatchEvent(new CustomEvent("verbatim:theme", { detail: "light" })) },
     { id: "theme-dark", group: "Theme", label: "Dark theme", run: () => window.dispatchEvent(new CustomEvent("verbatim:theme", { detail: "dark" })) },

@@ -1,10 +1,12 @@
 "use client";
 
-import { ArrowLeft, ChevronLeft, ChevronRight, StickyNote, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Copy, StickyNote, X } from "lucide-react";
 import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Tabs } from "@/components/ui/Tabs";
-import { showExplanation, STATUS_LABELS } from "@/lib/display";
+import { useToast } from "@/components/ui/Toast";
+import { copyText } from "@/lib/clipboard";
+import { citation, showExplanation, STATUS_LABELS } from "@/lib/display";
 import { answerPosition, stepAnswer } from "@/lib/answer-nav";
 import { buildHighlights, highlightsOnPage } from "@/lib/highlights";
 import { buildReadout } from "@/lib/readout";
@@ -68,6 +70,7 @@ export function DetailPanel({
   notes?: boolean; // side notes in the margin
   onNotes?: (on: boolean) => void;
 }) {
+  const toast = useToast();
   const answer = review.answers.find((a) => a.itemId === itemId);
   const question = items.find((i) => i.id === itemId);
   const [view, setView] = useState<"pdf" | "text">(file ? "pdf" : "text");
@@ -171,10 +174,21 @@ export function DetailPanel({
                 <button
                   type="button"
                   onClick={() => setNonce((n) => n + 1)}
-                  className="w-full border-l-[3px] border-verified bg-verified-soft px-3 py-2 text-left hover:bg-verified-hl"
+                  className="w-full border-l-[3px] border-verified bg-verified-soft px-3 pt-2 pb-1.5 text-left hover:bg-verified-hl"
                 >
                   <span className="block text-sm leading-snug font-medium">&ldquo;{q.text}&rdquo;</span>
                   <span className="mt-1 block font-mono text-[10.5px] leading-relaxed text-ink-muted">{buildReadout(pages, q.text, q.page).text}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await copyText(citation(fileName, q.page, q.text));
+                    toast({ title: ok ? "Citation copied" : "Could not copy", description: ok ? `${fileName}, p. ${q.page}` : "Your browser blocked the clipboard.", tone: ok ? "success" : "error" });
+                  }}
+                  aria-label={`Copy citation for the quote on page ${q.page}`}
+                  className="label flex w-full items-center gap-1.5 border-l-[3px] border-verified/40 bg-surface px-3 py-1 text-left normal-case tracking-normal hover:bg-surface-2 hover:text-ink"
+                >
+                  <Copy className="h-3 w-3" aria-hidden /> Copy citation
                 </button>
               </li>
             ))}
@@ -202,7 +216,7 @@ export function DetailPanel({
           )}
         </div>
         {pdfError && <p className="text-xs text-thrown-ink">The PDF could not be rendered ({pdfError}), so the extracted text is shown instead.</p>}
-        {!file && <p className="text-xs text-ink-muted">The original PDF is no longer selected, so only the extracted text is shown.</p>}
+        {!file && <p className="text-xs text-ink-muted">The PDF isn&apos;t available here (it was removed, or it was too large to keep in your saved session). Add it again to see the pages. The extracted text is shown instead.</p>}
         {set.unplaced.some((u) => u.itemId === itemId) && view === "pdf" && (
           <p className="text-xs text-thrown-ink">A verified quote could not be placed on the rendered page. Use the Extracted text tab to see it.</p>
         )}

@@ -3,7 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { cloneTemplate, slug } from "@/lib/checklist-edit";
-import { insertAt, moveItem as moveIn, setGuidance } from "@/lib/checklist-io";
+import { insertAt, MAX_ITEMS, moveItem as moveIn, setGuidance } from "@/lib/checklist-io";
+import { mergeReview, pendingItems } from "@/lib/ask-more";
+import { deleteRecord, loadRecord, saveRecord } from "@/lib/idb";
+import { filesToKeep, parseSession, SESSION_VERSION, type SavedSession } from "@/lib/session-store";
 import { buildCsv, nothingInDocument } from "@/lib/display";
 import { isBusy, startable, type JobState } from "@/lib/queue";
 import { buildReport, reportToJson } from "@/lib/report";
@@ -40,6 +43,10 @@ export function useReviewSession() {
   const [running, setRunning] = useState(false);
   const [selected, setSelected] = useState<Selected | null>(null);
   const toast = useToast();
+  const [asking, setAsking] = useState(false);
+  const askCtl = useRef<AbortController | null>(null);
+  const [savedAt, setSavedAt] = useState<number | null>(null); // when the session was last kept in this browser
+  const [pdfsKept, setPdfsKept] = useState(true);
   // Runtime settings from /api/config (see that route for why they are fetched).
   const [demo, setDemo] = useState(false);
   const demoRef = useRef(false);
@@ -50,8 +57,11 @@ export function useReviewSession() {
         demoRef.current = Boolean(c.demo);
         setDemo(Boolean(c.demo));
         if (c.mock) setMock(true);
+        if (!c.demo) void restoreSession();
       })
       .catch(() => {});
+    // runs once on load; restoreSession only reads the saved record
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [mock, setMock] = useState(false);
   const [loadingSample, setLoadingSample] = useState<string | null>(null);
@@ -275,6 +285,155 @@ export function useReviewSession() {
     setFilesRaw((f) => f.filter((x) => x.name !== name));
   }
 
+  // --- ask one more question -------------------------------------------------
+  // Runs only the questions a document has no answer for, on every finished document,
+  // and merges the answers into the results already on screen. The request is the same
+  // /api/review call as a full review, with a shorter checklist, so the quote check and
+  // the model prompt are unchanged.
+  async function ask(question?: string): Promise<boolean> {
+    if (asking || isBusy([...jobs.current.status.values()])) return false;
+    let list = items;
+    let added: ChecklistItem | null = null;
+    if (question !== undefined) {
+      const q = question.trim();
+      if (q.length < 3) return false;
+      if (list.length >= MAX_ITEMS) {
+        toast({ title: "Too many questions", description: `A review can take up to ${MAX_ITEMS} questions. Remove one to add another.`, tone: "error" });
+        return false;
+      }
+      added = { id: slug(q, new Set(list.map((i) => i.id))), question: q };
+      list = [...list, added];
+      const a = added;
+      setChecklist((c) => ({ ...c, id: "custom", items: [...c.items, a] }));
+    }
+    const docs = Object.entries(results).flatMap(([name, r]) => (r.state === "done" ? [{ name, review: r.review }] : []));
+    const todo = docs.map((d) => ({ ...d, missing: pendingItems(list, d.review) })).filter((d) => d.missing.length > 0);
+    if (todo.length === 0) {
+      toast({ title: "Nothing new to ask", description: "Every document already has an answer for every question.", tone: "info" });
+      return false;
+    }
+    setAsking(true);
+    const ctl = new AbortController();
+    askCtl.current = ctl;
+    let failed = 0;
+    let skipped = 0;
+    let firstFound: string | null = null;
+    const queue = [...todo];
+    const worker = async () => {
+      for (let d = queue.shift(); d; d = queue.shift()) {
+        const file = jobs.current.files.get(d.name);
+        if (!file && !demoRef.current) {
+          skipped++;
+          continue;
+        }
+        try {
+          const body = new FormData();
+          if (demoRef.current) body.append("sample", d.name);
+          else body.append("file", file as File);
+          body.append("checklist", JSON.stringify({ ...checklist, items: d.missing }));
+          const res = await fetch("/api/review", { method: "POST", body, signal: ctl.signal });
+          const data = await readReviewStream(res, () => {});
+          const mine = data.review.answers.find((a) => a.itemId === added?.id);
+          if (mine?.status === "found" && !firstFound) firstFound = d.name;
+          setResults((r) => {
+            const cur = r[d.name];
+            return cur?.state === "done" ? { ...r, [d.name]: { ...cur, review: mergeReview(cur.review, data.review) } } : r;
+          });
+        } catch (err) {
+          if (ctl.signal.aborted) return;
+          failed++;
+          toast({ title: `Could not ask ${d.name}`, description: err instanceof Error ? err.message : String(err), tone: "error" });
+        }
+      }
+    };
+    await Promise.all([worker(), worker()]);
+    askCtl.current = null;
+    setAsking(false);
+    if (ctl.signal.aborted) return false;
+    const parts = [`${todo.length - failed - skipped} of ${todo.length} documents answered`];
+    if (skipped) parts.push(`${skipped} need the PDF added again`);
+    toast({ title: added ? "Question answered" : "New questions answered", description: parts.join(". ") + ".", tone: failed || skipped ? "info" : "success" });
+    if (added && firstFound) setSelected({ file: firstFound, itemId: added.id });
+    return true;
+  }
+  function cancelAsk() {
+    askCtl.current?.abort();
+  }
+
+  // --- session restore ---------------------------------------------------------
+  // The last run is kept in this browser (IndexedDB) so a reload does not lose it.
+  useEffect(() => {
+    if (demo) return;
+    const done = Object.entries(results).flatMap(([name, r]) => (r.state === "done" ? [[name, r] as const] : []));
+    if (done.length === 0) return;
+    const t = setTimeout(async () => {
+      const pdfs: Record<string, File> = {};
+      for (const f of files) if (results[f.name]?.state === "done") pdfs[f.name] = f;
+      const rec: SavedSession = {
+        v: SESSION_VERSION,
+        savedAt: Date.now(),
+        checklist,
+        results: Object.fromEntries(done.map(([name, r]) => [name, { review: r.review, pages: r.pages, timings: r.timings }])),
+        files: filesToKeep(pdfs),
+      };
+      if (await saveRecord(rec)) {
+        setSavedAt(rec.savedAt);
+        setPdfsKept(Object.keys(rec.files).length === done.length);
+      }
+    }, 700);
+    return () => clearTimeout(t);
+  }, [results, checklist, files, demo]);
+
+  async function restoreSession() {
+    const rec = parseSession(await loadRecord());
+    const j = jobs.current;
+    if (!rec || j.status.size > 0) return; // nothing saved, or a run already started
+    const restoredFiles: File[] = [];
+    const next: Record<string, FileResult> = {};
+    for (const [name, r] of Object.entries(rec.results)) {
+      next[name] = { state: "done", review: r.review, pages: r.pages, timings: r.timings };
+      j.status.set(name, "done");
+      const blob = rec.files[name];
+      if (blob) {
+        const f = new File([blob], name, { type: "application/pdf" });
+        j.files.set(name, f);
+        restoredFiles.push(f);
+      }
+    }
+    j.checklist = rec.checklist;
+    setChecklist(rec.checklist);
+    setFilesRaw(restoredFiles);
+    setResults(next);
+    setSavedAt(rec.savedAt);
+    setPdfsKept(restoredFiles.length === Object.keys(next).length);
+    const first = Object.entries(rec.results).flatMap(([name, r]) => r.review.answers.filter((a) => a.status === "found").map((a) => ({ file: name, itemId: a.itemId })))[0];
+    if (first && window.matchMedia("(min-width: 1024px)").matches) setSelected(first);
+    const n = Object.keys(next).length;
+    toast({
+      title: "Restored your last session",
+      description: `${n} document${n === 1 ? "" : "s"}, saved in this browser only.${restoredFiles.length === n ? "" : " The PDFs were too large to keep, so add them again to view pages."}`,
+      tone: "info",
+      durationMs: 9000,
+      action: { label: "Clear session", onClick: () => void clearSession() },
+    });
+  }
+
+  async function clearSession() {
+    await deleteRecord();
+    const j = jobs.current;
+    for (const c of j.controllers.values()) c.abort();
+    j.status.clear();
+    j.files.clear();
+    j.checklist = null;
+    setResults({});
+    setFilesRaw([]);
+    setInspections({});
+    setSelected(null);
+    setSavedAt(null);
+    setRunning(false);
+    toast({ title: "Session cleared", description: "The saved results and PDFs were removed from this browser.", tone: "success" });
+  }
+
   const totals = useMemo(() => {
     let cost = 0;
     let priced = true;
@@ -373,6 +532,12 @@ export function useReviewSession() {
     loadSample,
     run,
     exportCsv,
+    ask,
+    asking,
+    cancelAsk,
+    savedAt,
+    pdfsKept,
+    clearSession,
   };
 }
 

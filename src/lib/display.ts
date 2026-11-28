@@ -54,3 +54,9 @@ export function checkReason(reason: "too_short" | "has_ellipsis" | "not_in_docum
   if (reason === "has_ellipsis") return "Contains an ellipsis, so it was not searched for.";
   return "Searched every page. This text is not in the document.";
 }
+
+// A quote formatted for pasting into a note or a memo:
+//   Services Agreement.pdf, p. 2: "Neither party may assign..."
+export function citation(fileName: string, page: number, quote: string): string {
+  return `${fileName}, p. ${page}: "${oneLine(quote)}"`;
+}
