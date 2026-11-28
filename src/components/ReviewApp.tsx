@@ -1,6 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import PdfPage from "@/components/PdfPage";
+import { locateQuote } from "@/lib/locate";
+import { buildCsv, nothingInDocument, oneLine, showExplanation, STATUS_LABELS } from "@/lib/display";
 import { SAMPLES, sampleUrl, type Sample } from "@/lib/samples";
 import { TEMPLATES } from "@/lib/templates";
 import type { Checklist, ChecklistItem, DocumentReview, VerifiedAnswer } from "@/lib/types";
@@ -126,20 +129,10 @@ export default function ReviewApp() {
   }, [results]);
 
   function exportCsv() {
-    const header = ["document", ...items.map((i) => i.question)];
-    const rows = Object.entries(results).map(([name, r]) => {
-      if (r.state !== "done") return [name, ...items.map(() => "")];
-      return [
-        name,
-        ...items.map((it) => {
-          const a = r.review.answers.find((x) => x.itemId === it.id);
-          if (!a) return "";
-          if (a.status !== "found") return a.status;
-          return a.quotes.map((q) => `p.${q.page}: "${q.text}"`).join(" | ");
-        }),
-      ];
-    });
-    const csv = [header, ...rows].map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const csv = buildCsv(
+      items,
+      Object.entries(results).map(([name, r]) => [name, r.state === "done" ? r.review : null]),
+    );
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
@@ -147,6 +140,10 @@ export default function ReviewApp() {
     a.click();
     URL.revokeObjectURL(url);
   }
+
+  const emptyDocs = Object.entries(results)
+    .filter(([, r]) => r.state === "done" && nothingInDocument(r.review))
+    .map(([name]) => name);
 
   const sel = selected ? results[selected.file] : undefined;
   const selAnswer = sel?.state === "done" ? sel.review.answers.find((a) => a.itemId === selected!.itemId) : undefined;
@@ -332,6 +329,13 @@ export default function ReviewApp() {
               </tbody>
             </table>
           </div>
+          {emptyDocs.length > 0 && (
+            <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              Every answer for {emptyDocs.map((n, i) => (
+                <span key={n}>{i > 0 && ", "}<span className="font-medium">{n}</span></span>
+              ))} was &ldquo;{STATUS_LABELS.not_found}&rdquo;. The checklist may not fit {emptyDocs.length === 1 ? "this document" : "these documents"}. Try a different template or write your own questions.
+            </div>
+          )}
           {results && Object.values(results).some((r) => r.state === "done") && items.some((it) => !Object.values(results).some((r) => r.state === "done" && r.review.answers.some((a) => a.itemId === it.id))) && (
             <p className="mt-2 text-xs text-zinc-500">You edited the checklist after running. Run again to fill in new questions.</p>
           )}
@@ -344,6 +348,7 @@ export default function ReviewApp() {
           question={selItem}
           answer={selAnswer}
           pages={sel.pages}
+          file={files.find((f) => f.name === selected.file)}
           fileName={selected.file}
           onClose={() => setSelected(null)}
         />
@@ -356,7 +361,7 @@ function Legend() {
   return (
     <div className="flex flex-wrap gap-4 text-xs text-zinc-600 dark:text-zinc-400">
       <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Found, quote verified</span>
-      <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-zinc-300 dark:bg-zinc-600" /> Not found in document</span>
+      <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-zinc-300 dark:bg-zinc-600" /> {STATUS_LABELS.not_found}</span>
       <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Thrown out: model&apos;s quote isn&apos;t in the document</span>
     </div>
   );
@@ -368,23 +373,36 @@ function Cell({ answer, selected, onClick }: { answer?: VerifiedAnswer; selected
   if (answer.status === "found") {
     return (
       <button onClick={onClick} className={`w-full rounded-md border-l-4 border-emerald-500 bg-emerald-50 px-2 py-1.5 text-left text-xs hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-950 ${ring}`}>
-        <span className="line-clamp-3 text-zinc-800 dark:text-zinc-200">&ldquo;{answer.quotes[0].text}&rdquo;</span>
+        <span className="line-clamp-3 text-zinc-800 dark:text-zinc-200">&ldquo;{oneLine(answer.quotes[0].text)}&rdquo;</span>
         <span className="mt-1 block text-zinc-500">p. {answer.quotes[0].page}{answer.quotes.length > 1 ? ` +${answer.quotes.length - 1} more` : ""}</span>
+        <Explanation answer={answer} />
       </button>
     );
   }
   if (answer.status === "unsupported") {
     return (
       <button onClick={onClick} className={`w-full rounded-md border-l-4 border-amber-500 bg-amber-50 px-2 py-1.5 text-left text-xs text-amber-900 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-200 ${ring}`}>
-        Thrown out
+        {STATUS_LABELS.unsupported}
         <span className="mt-1 block text-amber-700 dark:text-amber-300">quote not in document</span>
       </button>
     );
   }
   return (
     <button onClick={onClick} className={`w-full rounded-md border-l-4 border-zinc-300 px-2 py-1.5 text-left text-xs text-zinc-500 hover:bg-zinc-50 dark:border-zinc-600 dark:hover:bg-zinc-900 ${ring}`}>
-      Not found
+      {STATUS_LABELS.not_found}
+      <Explanation answer={answer} />
     </button>
+  );
+}
+
+// The model's explanation, cut to one line. The full text is in the detail view.
+function Explanation({ answer }: { answer: VerifiedAnswer }) {
+  if (!showExplanation(answer)) return null;
+  const text = oneLine(answer.explanation);
+  return (
+    <span className="mt-1 block truncate text-zinc-500 dark:text-zinc-400" title={text}>
+      {text}
+    </span>
   );
 }
 
@@ -397,9 +415,12 @@ function quotePattern(quote: string): RegExp | null {
   return new RegExp(escaped.join("[^\\p{L}\\p{N}]+"), "iu");
 }
 
-function Highlighted({ text, quotes }: { text: string; quotes: string[] }) {
-  const ranges: [number, number][] = [];
-  for (const q of quotes) {
+// Text view of a page. `ranges` are raw offsets from locateQuote. `loose` are
+// quotes that locateQuote could not place, highlighted with the looser word
+// pattern as a last resort.
+function Highlighted({ text, ranges: located, loose }: { text: string; ranges: [number, number][]; loose: string[] }) {
+  const ranges: [number, number][] = [...located];
+  for (const q of loose) {
     const re = quotePattern(q);
     const m = re ? re.exec(text) : null;
     if (m) ranges.push([m.index, m.index + m[0].length]);
@@ -421,18 +442,36 @@ function Detail({
   question,
   answer,
   pages,
+  file,
   fileName,
   onClose,
 }: {
   question: ChecklistItem;
   answer: VerifiedAnswer;
   pages: string[];
+  file?: File; // the original upload, for rendering; missing if the file list changed
   fileName: string;
   onClose: () => void;
 }) {
   const firstPage = answer.quotes[0]?.page;
   const [page, setPage] = useState<number>(firstPage ?? 1);
-  const quotesOnPage = answer.quotes.filter((q) => q.page === page).map((q) => q.text);
+  const [view, setView] = useState<"pdf" | "text">(file ? "pdf" : "text");
+  const [pdfError, setPdfError] = useState<string | null>(null);
+
+  // Where each verified quote sits in the raw page text (null if it can't be
+  // placed). Display only: the quotes were already accepted by verify.ts.
+  const located = useMemo(() => answer.quotes.map((q) => locateQuote(pages, q.text)), [answer.quotes, pages]);
+  const rangesOnPage = useMemo(
+    () => located.flatMap((rs) => (rs ?? []).filter((r) => r.page === page).map((r) => ({ start: r.start, end: r.end }))),
+    [located, page],
+  );
+  const unplacedOnPage = answer.quotes.filter((q, i) => q.page === page && !located[i]).map((q) => q.text);
+
+  const onPdfFail = useCallback((message: string) => {
+    setPdfError(message);
+    setView("text");
+  }, []);
+  const canRender = Boolean(file) && pdfError === null;
 
   return (
     <section className="mt-6 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
@@ -446,8 +485,13 @@ function Detail({
         </button>
       </div>
 
-      {answer.explanation && answer.status === "found" && <p className="mt-3 text-sm">{answer.explanation}</p>}
-      {answer.status === "not_found" && <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">The model did not find an answer in this document.</p>}
+      {answer.status === "found" && showExplanation(answer) && <p className="mt-3 text-sm">{answer.explanation}</p>}
+      {answer.status === "not_found" && (
+        <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
+          {STATUS_LABELS.not_found}: the model did not find an answer in this document.
+          {showExplanation(answer) && <span className="mt-1 block">{answer.explanation}</span>}
+        </p>
+      )}
       {answer.status === "unsupported" && (
         <p className="mt-3 text-sm text-amber-800 dark:text-amber-300">
           The model claimed an answer, but none of its quotes appear in the document, so the answer was thrown out.
@@ -480,7 +524,19 @@ function Detail({
       )}
 
       <div className="mt-4">
-        <div className="flex items-center gap-2 text-xs text-zinc-500">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+          <div className="mr-2 inline-flex overflow-hidden rounded border border-zinc-300 dark:border-zinc-700">
+            {(["pdf", "text"] as const).map((v) => (
+              <button
+                key={v}
+                className={`px-2 py-0.5 disabled:opacity-40 ${view === v ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}
+                onClick={() => setView(v)}
+                disabled={v === "pdf" && !canRender}
+              >
+                {v === "pdf" ? "PDF page" : "Extracted text"}
+              </button>
+            ))}
+          </div>
           <span>Page</span>
           <select className="rounded border border-zinc-300 bg-transparent px-1 py-0.5 dark:border-zinc-700" value={page} onChange={(e) => setPage(Number(e.target.value))}>
             {pages.map((_, i) => (
@@ -489,9 +545,21 @@ function Detail({
           </select>
           <span>of {pages.length}</span>
         </div>
-        <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-zinc-50 p-3 font-sans text-sm leading-relaxed text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
-          <Highlighted text={pages[page - 1] ?? ""} quotes={quotesOnPage} />
-        </pre>
+        {pdfError && (
+          <p className="mt-2 text-xs text-amber-800 dark:text-amber-300">
+            The PDF page could not be rendered ({pdfError}), so the extracted text is shown instead.
+          </p>
+        )}
+        {!file && <p className="mt-2 text-xs text-zinc-500">The original PDF is no longer selected, so only the extracted text is shown.</p>}
+        <div className="mt-2">
+          {view === "pdf" && file && canRender ? (
+            <PdfPage key={page} file={file} pageNumber={page} pageText={pages[page - 1] ?? ""} ranges={rangesOnPage} onFail={onPdfFail} />
+          ) : (
+            <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-zinc-50 p-3 font-sans text-sm leading-relaxed text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
+              <Highlighted text={pages[page - 1] ?? ""} ranges={rangesOnPage.map((r) => [r.start, r.end])} loose={unplacedOnPage} />
+            </pre>
+          )}
+        </div>
       </div>
     </section>
   );

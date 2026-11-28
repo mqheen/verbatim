@@ -1,0 +1,48 @@
+import type { CellStatus, ChecklistItem, DocumentReview, VerifiedAnswer } from "./types";
+
+// Display helpers for the results table and CSV export. Pure functions, so
+// they can be tested without rendering the UI.
+
+export const STATUS_LABELS: Record<CellStatus, string> = {
+  found: "Found",
+  not_found: "Not in document",
+  unsupported: "Thrown out",
+};
+
+// Collapse every run of whitespace, including line breaks from the PDF, into
+// one space. Display only: quote checking still uses verify.ts.
+export function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+// The text for one answer in the CSV export.
+export function csvCellValue(answer: VerifiedAnswer | undefined): string {
+  if (!answer) return "";
+  if (answer.status !== "found") return STATUS_LABELS[answer.status];
+  return answer.quotes.map((q) => `p.${q.page}: "${oneLine(q.text)}"`).join(" | ");
+}
+
+export function toCsv(rows: string[][]): string {
+  return rows.map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+}
+
+export function buildCsv(items: ChecklistItem[], results: [name: string, review: DocumentReview | null][]): string {
+  const header = ["document", ...items.map((i) => i.question)];
+  const rows = results.map(([name, review]) => [
+    name,
+    ...items.map((it) => (review ? csvCellValue(review.answers.find((a) => a.itemId === it.id)) : "")),
+  ]);
+  return toCsv([header, ...rows]);
+}
+
+// True when the model found nothing at all in a document, which usually means
+// the checklist is meant for a different kind of document.
+export function nothingInDocument(review: DocumentReview): boolean {
+  return review.answers.length > 0 && review.answers.every((a) => a.status === "not_found");
+}
+
+// Whether the model's explanation may be shown. An "unsupported" answer was
+// thrown out, so its explanation is an unverified claim and is never shown.
+export function showExplanation(answer: VerifiedAnswer): boolean {
+  return answer.status !== "unsupported" && oneLine(answer.explanation).length > 0;
+}
