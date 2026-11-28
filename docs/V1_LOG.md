@@ -110,3 +110,19 @@ The project's API budget is $30: $15 eval, $10 live website, $5 development (`CL
 ### Phase 0: Plan and setup guide (done)
 
 The plan above, `docs/SETUP_SUPABASE.md`, and the new variables in `.env.example`. Stopped here for the Supabase and Google setup.
+
+### Phase 1: Database and storage (done)
+
+- **Connection checked:** Postgres 17 on the project, empty `public` schema, roles `anon`, `authenticated`, `service_role` present. Google sign-in is not enabled yet (expected, see "Not verified without Google" below).
+- **Migrations** (`supabase/migrations/`, applied by `npm run db:migrate`, which records each file in `_verbatim.migrations` and runs each in a transaction):
+  - `0001_core_tables.sql`: the seven tables, indexes, RLS, explicit grants and policies.
+  - `0002_functions.sql`: the sign-up trigger, `is_admin()`, `claim_review_slot()` (the atomic quota check), `shared_review()` and `admin_stats()`.
+  - `0003_storage.sql`: the private `pdfs` bucket (20 MB, PDF only) and its policies.
+- **Changes to the suggested design** (the brief allowed this if logged):
+  - **Pipeline output is written by the server only.** `documents`, `answers`, `usage` and `share_links` can be read and deleted by their owner but not inserted or edited by the client. Reason: if a user could write their own `answers` row they could forge a "verified" quote and then share it as if the code had checked it, which breaks "no verified quote, no answer". They also could not be allowed to write `usage` (quota bypass), mint weak share tokens, or edit extracted text. What users can write directly: their display name, their saved checklists, and a review's title (column-level grants).
+  - **Uploads to storage are server-only** too (policies allow the owner to read and delete). Otherwise a user could skip the quota and fill the bucket by calling the storage API.
+  - **`usage` survives deletion:** `user_id` and `document_id` are `on delete set null`, so cost history stays true after an account or document is deleted. The rows hold counts and cost, never content.
+  - **`claim_review_slot` takes the model name.** Calls with model `mock` count toward each user's daily documents (so limits are testable) but not toward the global money cap, because they cost nothing.
+  - `shared_review()` omits page text, thrown-out quotes and the explanation of any thrown-out answer.
+- **Grants:** every table starts with `revoke all` from the API roles and grants only what a policy backs, because this project's automatic grants are off (default ACLs on the project are also inconsistent between owners, so nothing relies on them).
+- **Test:** `npm run db:rls-test` (`scripts/rls-test.ts`). It creates two throwaway users (`e2e-rls-...@example.test`), seeds user A's data and file the way the server writes it, and runs 62 checks: A can read their own data; B reads nothing of A's (rows, files, listing, signed links); B cannot change or delete A's rows or file and A's data is untouched afterwards; users cannot write server-only data, make themselves admin, or upload straight to the bucket; a signed-out visitor gets a permission error (no grant) on every table; the quota and admin functions are not callable by users; shared links work only for a valid, unrevoked token and leak no user id or page text; **8 simultaneous quota claims against a limit of 3 grant exactly 3**; deleting a user removes their rows and leaves anonymous usage rows. Cleans up after itself. Result on this project: **62 of 62 passed.**
