@@ -41,7 +41,7 @@ export function RunRowStatus({ result, file, onCancel, onRetry }: { result: File
   );
   if (result.state === "running") {
     return (
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
         <ReadingPanel file={file} stage={result.stage} mock={result.mock} />
         {cancel}
       </div>
@@ -49,7 +49,7 @@ export function RunRowStatus({ result, file, onCancel, onRetry }: { result: File
   }
   if (result.state === "waiting") {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <p className="flex items-center gap-1.5 text-sm text-ink-muted">
           <Clock className="h-4 w-4" aria-hidden /> Waiting for a free slot
         </p>

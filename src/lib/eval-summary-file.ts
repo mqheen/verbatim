@@ -8,8 +8,7 @@ import { parseEvalSummary, type EvalSummary } from "./eval-summary";
 // the next build or deploy.
 export function loadEvalSummary(): EvalSummary | null {
   try {
-    const path = process.env.VERBATIM_EVAL_SUMMARY || join(process.cwd(), "eval", "summary.json");
-    return parseEvalSummary(JSON.parse(readFileSync(path, "utf8")));
+    return parseEvalSummary(JSON.parse(readFileSync(join(process.cwd(), "eval", "summary.json"), "utf8")));
   } catch {
     return null;
   }

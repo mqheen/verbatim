@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "unpdf/pdfjs";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/components/ui/cn";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useReducedMotion } from "@/components/ui/useReducedMotion";
 import { highlightCountByPage, highlightsOnPage, type HighlightSet } from "@/lib/highlights";
 import { pageTextFromItems, rangeToItems } from "@/lib/locate";
@@ -470,7 +471,15 @@ export default function PdfViewer({
   }, []);
 
   if (!pdf || !sizes) {
-    return <div className="flex h-full min-h-48 items-center justify-center rounded-md border border-line bg-surface-2 text-sm text-ink-muted">Loading PDF...</div>;
+    return (
+      <div className="flex h-full min-h-48 flex-col gap-3 rounded-md border border-line bg-surface-2 p-3" role="status">
+        <span className="text-sm text-ink-muted">Loading the PDF...</span>
+        <div className="flex min-h-0 flex-1 gap-3">
+          <Skeleton className="hidden w-20 sm:block" />
+          <Skeleton className="flex-1" />
+        </div>
+      </div>
+    );
   }
 
   return (

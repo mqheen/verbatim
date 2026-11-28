@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "node --import tsx --test tests/*.test.ts",
     "eval": "tsx eval/run-cuad.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.4.0",
