@@ -75,7 +75,7 @@ export function Workspace({
   }
 
   return (
-    <div className="grid h-[calc(100dvh-3.5rem)] grid-cols-[auto_minmax(0,1fr)_auto]">
+    <div className="grid h-[calc(100dvh-3.5rem-var(--banner-h,0px))] grid-cols-[auto_minmax(0,1fr)_auto]">
       <aside
         aria-label="Checklist and documents"
         className={cn("relative flex flex-col border-r border-line bg-paper transition-[width] duration-200", leftOpen ? "w-[340px]" : "w-12")}

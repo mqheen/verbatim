@@ -10,7 +10,7 @@ import { SAMPLES } from "@/lib/samples";
 import type { ReviewSession } from "./useReviewSession";
 
 export function UploadPanel({ session }: { session: ReviewSession }) {
-  const { files, running, loadingSample, items, inspections, checklist } = session;
+  const { files, running, loadingSample, items, inspections, checklist, demo } = session;
   const [dragging, setDragging] = useState(false);
   const hints = files.flatMap((f) => {
     const i = inspections[f.name];
@@ -21,7 +21,7 @@ export function UploadPanel({ session }: { session: ReviewSession }) {
     <Card
       className={cn("relative p-4 transition-colors", dragging && "border-verified bg-verified-soft")}
       onDragOver={(e) => {
-        if (running || !e.dataTransfer.types.includes("Files")) return;
+        if (running || demo || !e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
         setDragging(true);
       }}
@@ -31,10 +31,16 @@ export function UploadPanel({ session }: { session: ReviewSession }) {
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        if (!running) session.addFiles(Array.from(e.dataTransfer.files));
+        if (!running && !demo) session.addFiles(Array.from(e.dataTransfer.files));
       }}
     >
       <CardHeader eyebrow="Step 2" title="Documents" />
+      {demo ? (
+        <div className="mt-3 rounded-md border border-dashed border-line-strong bg-paper px-4 py-5 text-center text-sm text-ink-muted" role="note">
+          <p className="font-medium text-ink">Uploads are turned off in this demo</p>
+          <p className="mt-1">Try one of the sample documents below. To review your own PDFs, run Verbatim yourself (see the README).</p>
+        </div>
+      ) : (
       <label className="mt-3 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line-strong bg-paper px-4 py-8 text-center text-sm text-ink-muted transition-colors hover:bg-surface-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus">
         <Upload className="h-5 w-5" aria-hidden />
         <span>{dragging ? "Drop to add" : "Drop PDFs here, or choose files"}</span>
@@ -51,6 +57,7 @@ export function UploadPanel({ session }: { session: ReviewSession }) {
           }}
         />
       </label>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         {SAMPLES.map((s) => (
           <Button key={s.file} size="sm" onClick={() => session.loadSample(s)} disabled={running || loadingSample !== null}>

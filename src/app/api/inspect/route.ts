@@ -1,5 +1,6 @@
 import { guessDocType } from "@/lib/doc-type";
 import { pdfToPages } from "@/lib/pdf";
+import { isDemo } from "@/lib/ratelimit";
 
 // Reads a PDF's text on the server and returns its page count and a guess at
 // the document type. It never calls Claude, so it is free. The page uses it to
@@ -9,6 +10,8 @@ export const maxDuration = 60;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
 export async function POST(req: Request) {
+  // Uploads are off in demo mode, so there is nothing to inspect.
+  if (isDemo(process.env)) return Response.json({ error: "Uploads are turned off in this demo." }, { status: 403 });
   try {
     const form = await req.formData();
     const file = form.get("file");

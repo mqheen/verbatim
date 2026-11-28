@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { cloneTemplate, slug } from "@/lib/checklist-edit";
 import { insertAt, moveItem as moveIn, setGuidance } from "@/lib/checklist-io";
@@ -39,6 +39,19 @@ export function useReviewSession() {
   const [running, setRunning] = useState(false);
   const [selected, setSelected] = useState<Selected | null>(null);
   const toast = useToast();
+  // Runtime settings from /api/config (see that route for why they are fetched).
+  const [demo, setDemo] = useState(false);
+  const demoRef = useRef(false);
+  useEffect(() => {
+    fetch("/api/config")
+      .then((r) => r.json())
+      .then((c) => {
+        demoRef.current = Boolean(c.demo);
+        setDemo(Boolean(c.demo));
+        if (c.mock) setMock(true);
+      })
+      .catch(() => {});
+  }, []);
   const [mock, setMock] = useState(false);
   const [loadingSample, setLoadingSample] = useState<string | null>(null);
   const [sampleError, setSampleError] = useState<string | null>(null);
@@ -48,11 +61,13 @@ export function useReviewSession() {
   // Free server-side look at each PDF: page count and a document type guess.
   // It is only a convenience, so a failure is shown but never blocks a review.
   async function inspectFiles(list: File[]) {
+    if (demoRef.current) return; // uploads are off in demo mode, so there is nothing to inspect
     for (const f of list) {
       try {
         const body = new FormData();
         body.append("file", f);
         const res = await fetch("/api/inspect", { method: "POST", body });
+        if (res.status === 403) return; // demo mode: not an error worth showing
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
         setInspections((m) => ({ ...m, [f.name]: { state: "ok", pageCount: data.pageCount, hasText: data.hasText, docType: data.docType } }));
@@ -148,7 +163,9 @@ export function useReviewSession() {
     setResults((r) => ({ ...r, [name]: { state: "running", stage: "extracting", mock: false } }));
     try {
       const body = new FormData();
-      body.append("file", file);
+      // In demo mode the server only accepts the name of a sample document.
+      if (demoRef.current) body.append("sample", name);
+      else body.append("file", file);
       body.append("checklist", JSON.stringify(list));
       const res = await fetch("/api/review", { method: "POST", body, signal: ctl.signal });
       const data = await readReviewStream(res, (stage, isMock) => {
@@ -312,6 +329,7 @@ export function useReviewSession() {
     checklist,
     items,
     files,
+    demo,
     addFiles,
     removeFile,
     cancel,

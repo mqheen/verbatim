@@ -177,3 +177,14 @@ Screenshots: working shots go to `docs/screenshots/work/` (gitignored). A few fi
 - **Header:** "How it works" and "Eval" links (from 640px up), and both in the Help menu for small screens.
 - **Looked at:** both pages at 1440 and 390 in light and dark, and the chart with a throwaway fixture file kept outside the repo (`VERBATIM_EVAL_SUMMARY` points the loader at it; only for checking the chart).
 - **Check:** the eval page is built ahead of time, so after you commit a new `eval/summary.json` you need to rebuild or redeploy to see it. On a phone the chart text is small because the chart scales to the width; the table view below it is the readable version.
+
+### Phase 10: Safe public demo mode (done)
+
+- **`VERBATIM_DEMO=1`:** the server refuses any uploaded file (403), and `/api/inspect` is off too. A review takes the name of a sample, which must match the fixed list in `samples.ts`. The path on disk is built from that entry, never from the request (I checked a `../../etc/passwd` name gets a 400). The browser sends the sample name instead of the file when `/api/config` says demo.
+- **Limits** (`src/lib/ratelimit.ts`, tested, injectable clock): a sliding per-IP window (default 6 per hour) and a daily cap across everyone (default 100 per UTC day). A refused request uses nothing up, so one IP can't burn the day's cap. Over the limit gives a 429 with `Retry-After` and a plain message. Counted only after the request is valid and just before the model call. Memory is bounded. The comments in the file spell out the limits of in-memory counters on serverless (per instance, reset on restart, header-based IP) and recommend a spend limit in the Anthropic console too.
+- **UI:** a banner on the app page in demo mode, and the drop zone is replaced by a short note ("Uploads are turned off in this demo") with the sample buttons still working. Real flow checked in the browser: one click on "Try a contract" gives results in demo mode.
+- **Runtime config:** `GET /api/config` returns `{ mock, demo }` per request, because the home page is prerendered and would otherwise bake in the build machine's settings.
+- **Docs:** `.env.example` and the README document `VERBATIM_DEMO`, `VERBATIM_RATE_PER_IP`, `VERBATIM_RATE_WINDOW_MIN`, `VERBATIM_DAILY_CAP`.
+- **Checked with curl (mock model, no API cost):** upload refused 403, bad sample name 400, two reviews allowed then the third refused 429 with a message.
+- **Found from looking:** the banner made the three-zone workspace taller than the screen at 1440. The banner now reports its height in a CSS variable and the workspace subtracts it.
+- **Check before deploying:** set `ANTHROPIC_API_KEY` and `VERBATIM_DEMO=1` on the host, and a spend limit in the Anthropic console. I have not deployed anything, and I made no real model calls.

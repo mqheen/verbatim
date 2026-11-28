@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { decodeShare } from "@/lib/checklist-io";
 import { AppHeader } from "@/components/AppHeader";
+import { DemoBanner } from "@/components/DemoBanner";
 import { FirstHint } from "@/components/onboarding/FirstHint";
 import { HelpMenu } from "@/components/onboarding/HelpMenu";
 import { Hero } from "@/components/onboarding/Hero";
@@ -82,6 +83,7 @@ function ReviewAppInner() {
   return (
     <>
       <ShareLinkLoader onLoad={session.replaceChecklist} />
+      {session.demo && <DemoBanner />}
       <AppHeader
         status={<HeaderStatus summary={session.runSummary} mock={session.mock} breakdown={usageBreakdown(Object.entries(results))} />}
         help={<HelpMenu onShortcuts={() => setShortcutsOpen(true)} onResetTips={tips.reset} />}

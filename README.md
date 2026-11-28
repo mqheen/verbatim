@@ -30,7 +30,7 @@ Works for any kind of document. It ships with checklists for contracts, privacy 
 - how many quotes and answers the check threw out
 - cost and latency per contract
 
-Results: not run yet.
+Results: not run yet. After a real run, `eval/summary.json` (small, safe to commit) holds the headline numbers, and the `/eval` page shows them. With no summary file, that page says so instead of showing anything.
 
 ## Run it locally
 
@@ -45,6 +45,16 @@ npm run dev
 Open http://localhost:3000 and try the PDFs in `samples/` (fictional documents made for the demo).
 
 To try the interface without an API key, set `VERBATIM_MOCK=1` in `.env.local`. Mock answers come from a keyword matcher, not Claude, and one is invented on purpose so you can see the check reject it.
+
+## Deploying a public demo
+
+Set `VERBATIM_DEMO=1` (and your `ANTHROPIC_API_KEY`) on the host. In demo mode:
+
+- Only the two sample documents can be reviewed. The server refuses uploads, and a sample is chosen by name from a fixed list, never by path.
+- Each visitor (by IP) gets a few reviews per hour, and all visitors together get a daily cap. Defaults are 6 per hour and 100 per day. Change them with `VERBATIM_RATE_PER_IP`, `VERBATIM_RATE_WINDOW_MIN` and `VERBATIM_DAILY_CAP` (see `.env.example`).
+- A banner says it is a demo, and uploads show a short note instead of a drop zone.
+
+The limits are counted in server memory. On serverless hosting every instance keeps its own counters and a restart resets them, so treat them as a guard rail, not a hard cap, and also set a spend limit in the Anthropic console. The visitor's address comes from the `x-forwarded-for` header, which is trustworthy when the host sets it (as Vercel does).
 
 ## Run the evaluation
 
