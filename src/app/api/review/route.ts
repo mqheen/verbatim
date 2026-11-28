@@ -7,6 +7,8 @@ import { pdfToPages } from "@/lib/pdf";
 import { clientIp, isDemo, limitConfig, limitMessage, RateLimiter } from "@/lib/ratelimit";
 import { reviewDocument } from "@/lib/review";
 import { findSample } from "@/lib/samples";
+import { authConfigured } from "@/lib/supabase/config";
+import { currentUser } from "@/lib/supabase/server";
 import { encodeEvent, type ReviewEvent } from "@/lib/stages";
 
 // One request reviews one PDF. The page sends files one at a time, so a big
@@ -32,15 +34,21 @@ export async function POST(req: Request) {
     const upload = form.get("file");
     const checklistRaw = form.get("checklist");
     const demo = isDemo(process.env);
+    const user = authConfigured() && !demo ? await currentUser() : null;
+    // Who may upload: in demo mode nobody. With accounts set up, only signed-in people.
+    // Everyone else can only review the named samples.
+    const samplesOnly = demo || (authConfigured() && !user);
 
-    // The document: an upload, or in demo mode only, a named sample. In demo
-    // mode an upload is refused outright, and the sample's path on disk comes
-    // from the allowlist in samples.ts, never from the request.
+    // The document: an upload (signed-in users), or a named sample. A signed-out request that
+    // sends a file is refused, and the sample's path on disk comes from the allowlist in
+    // samples.ts, never from the request.
     let fileName: string;
     let bytes: Uint8Array;
-    if (demo) {
+    if (samplesOnly) {
       if (upload instanceof File) {
-        return Response.json({ error: "Uploads are turned off in this demo. Try one of the sample documents." }, { status: 403 });
+        return demo
+          ? Response.json({ error: "Uploads are turned off in this demo. Try one of the sample documents." }, { status: 403 })
+          : Response.json({ error: "Sign in with Google to review your own documents.", code: "auth_required" }, { status: 401 });
       }
       const sample = findSample(String(form.get("sample") ?? ""));
       if (!sample) return Response.json({ error: "In this demo you can only review the sample documents." }, { status: 400 });
@@ -63,9 +71,10 @@ export async function POST(req: Request) {
     const parsed = parseChecklist(raw);
     if (!parsed.ok) return Response.json({ error: "Checklist is invalid: " + parsed.error }, { status: 400 });
 
-    // Demo mode: count this review against the limits. This is the last check
-    // before anything that could cost money, and invalid requests never count.
-    if (demo) {
+    // Samples-only requests are counted against the in-memory limits. This is the last check
+    // before anything that could cost money, and invalid requests never count. A mock run costs
+    // nothing, so outside demo mode it is never limited.
+    if (samplesOnly && (demo || process.env.VERBATIM_MOCK !== "1")) {
       limiter ??= new RateLimiter(limitConfig(process.env));
       const verdict = limiter.check(clientIp(req.headers));
       if (!verdict.ok) {

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AccountMenu } from "@/components/account/AccountMenu";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Wordmark } from "@/components/ui/Wordmark";
 
@@ -23,6 +24,7 @@ export function AppHeader({ status, help, quiet = false }: { status?: ReactNode;
           </Link>
           {help}
           <ThemeToggle />
+          <AccountMenu />
         </nav>
       </div>
     </header>

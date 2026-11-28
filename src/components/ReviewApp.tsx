@@ -9,6 +9,7 @@ import { stepAnswer } from "@/lib/answer-nav";
 import { citation, STATUS_LABELS } from "@/lib/display";
 import { copyText } from "@/lib/clipboard";
 import { CommandPalette, type Command } from "@/components/CommandPalette";
+import { AuthEffects } from "@/components/account/AuthEffects";
 import { AppHeader } from "@/components/AppHeader";
 import { DemoBanner } from "@/components/DemoBanner";
 import { FirstHint } from "@/components/onboarding/FirstHint";
@@ -211,6 +212,7 @@ function ReviewAppInner() {
   return (
     <>
       <ShareLinkLoader onLoad={session.replaceChecklist} />
+      <AuthEffects />
       {session.demo && <DemoBanner />}
       <AppHeader
         quiet={hasResults}

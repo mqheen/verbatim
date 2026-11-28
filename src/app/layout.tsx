@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Archivo, Spline_Sans_Mono } from "next/font/google";
+import { AuthProvider } from "@/components/account/AuthProvider";
+import { ToastProvider } from "@/components/ui/Toast";
 import "./globals.css";
 
 // Fonts are downloaded at build time and served from this app, so visitors
@@ -26,7 +28,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        <ToastProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </ToastProvider>
+      </body>
     </html>
   );
 }

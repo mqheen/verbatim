@@ -5,13 +5,21 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { cn } from "@/components/ui/cn";
+import { useAuth } from "@/components/account/AuthProvider";
+import { useToast } from "@/components/ui/Toast";
 import { checklistMismatch } from "@/lib/doc-type";
+import { retentionText } from "@/lib/retention";
 import { SAMPLES } from "@/lib/samples";
 import type { ReviewSession } from "./useReviewSession";
 
 export function UploadPanel({ session }: { session: ReviewSession }) {
   const { files, running, loadingSample, items, inspections, checklist, demo } = session;
   const [dragging, setDragging] = useState(false);
+  const auth = useAuth();
+  const toast = useToast();
+  // With accounts set up, only signed-in people can review their own documents.
+  const needsSignIn = auth.configured && !auth.user && !demo;
+  const canUpload = !demo && !needsSignIn && !(auth.configured && auth.loading);
   const hints = files.flatMap((f) => {
     const i = inspections[f.name];
     const m = i?.state === "ok" ? checklistMismatch(checklist.id, i.docType, f.name) : null;
@@ -21,7 +29,7 @@ export function UploadPanel({ session }: { session: ReviewSession }) {
     <Card
       className={cn("relative p-4 transition-colors", dragging && "border-verified bg-verified-soft")}
       onDragOver={(e) => {
-        if (running || demo || !e.dataTransfer.types.includes("Files")) return;
+        if (running || !canUpload || !e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
         setDragging(true);
       }}
@@ -31,7 +39,7 @@ export function UploadPanel({ session }: { session: ReviewSession }) {
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        if (!running && !demo) session.addFiles(Array.from(e.dataTransfer.files));
+        if (!running && canUpload) session.addFiles(Array.from(e.dataTransfer.files));
       }}
     >
       <CardHeader eyebrow="Step 2" title="Documents" />
@@ -40,11 +48,30 @@ export function UploadPanel({ session }: { session: ReviewSession }) {
           <p className="font-medium text-ink">Uploads are turned off in this demo</p>
           <p className="mt-1">Try one of the sample documents below. To review your own PDFs, run Verbatim yourself (see the README).</p>
         </div>
+      ) : needsSignIn ? (
+        <div className="mt-3 border border-dashed border-line-strong bg-paper px-4 py-5 text-center text-sm text-ink-muted" role="note">
+          <p className="font-medium text-ink">Sign in with Google to review your own documents.</p>
+          <p className="mt-1">The samples below work without an account.</p>
+          <Button
+            size="sm"
+            variant="primary"
+            className="mt-3"
+            onClick={async () => {
+              const r = await auth.signIn();
+              if (!r.ok) toast({ title: "Could not sign in", description: r.message, tone: "error" });
+            }}
+          >
+            Sign in with Google
+          </Button>
+        </div>
+      ) : auth.configured && auth.loading ? (
+        <div className="mt-3 h-28 border border-dashed border-line bg-paper" aria-hidden />
       ) : (
       <label className="mt-3 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line-strong bg-paper px-4 py-8 text-center text-sm text-ink-muted transition-colors hover:bg-surface-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus">
         <Upload className="h-5 w-5" aria-hidden />
         <span>{dragging ? "Drop to add" : "Drop PDFs here, or choose files"}</span>
         <span className="text-xs">Text-based PDFs, up to 20 MB each</span>
+        {auth.configured && <span className="text-xs">Kept for {retentionText(session.retentionDays)}, then deleted. Your documents are visible only to you.</span>}
         <input
           type="file"
           accept="application/pdf"

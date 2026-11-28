@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "@/components/account/AuthProvider";
 import { useToast } from "@/components/ui/Toast";
 import { cloneTemplate, slug } from "@/lib/checklist-edit";
 import { insertAt, MAX_ITEMS, moveItem as moveIn, setGuidance } from "@/lib/checklist-io";
@@ -51,13 +52,19 @@ export function useReviewSession() {
   const [pdfsKept, setPdfsKept] = useState(true);
   // Runtime settings from /api/config (see that route for why they are fetched).
   const [demo, setDemo] = useState(false);
+  const [retentionDays, setRetentionDays] = useState(30);
   const demoRef = useRef(false);
+  // Signed out (with accounts set up) works like demo mode: only the samples can be reviewed, by name.
+  const auth = useAuth();
+  const samplesOnlyRef = useRef(false);
+  samplesOnlyRef.current = demoRef.current || (auth.configured && !auth.user);
   useEffect(() => {
     fetch("/api/config")
       .then((r) => r.json())
       .then((c) => {
         demoRef.current = Boolean(c.demo);
         setDemo(Boolean(c.demo));
+        if (typeof c.retentionDays === "number") setRetentionDays(c.retentionDays);
         if (c.mock) setMock(true);
         if (!c.demo) void restoreSession();
         else delete document.documentElement.dataset.restoring;
@@ -177,7 +184,7 @@ export function useReviewSession() {
   // set up with, or the mock model in mock mode).
   function runLive(name: string) {
     const j = jobs.current;
-    if (!j.files.get(name) && !demoRef.current) return;
+    if (!j.files.get(name) && !samplesOnlyRef.current) return;
     if (isBusy([...j.status.values()])) return;
     j.status.set(name, "waiting");
     setSelected(null); // the answers will be new, so the viewer reopens on the first verified one
@@ -221,7 +228,7 @@ export function useReviewSession() {
     try {
       const body = new FormData();
       // In demo mode the server only accepts the name of a sample document.
-      if (demoRef.current) body.append("sample", name);
+      if (samplesOnlyRef.current) body.append("sample", name);
       else body.append("file", file);
       body.append("checklist", JSON.stringify(list));
       const res = await fetch("/api/review", { method: "POST", body, signal: ctl.signal });
@@ -365,13 +372,13 @@ export function useReviewSession() {
     const worker = async () => {
       for (let d = queue.shift(); d; d = queue.shift()) {
         const file = jobs.current.files.get(d.name);
-        if (!file && !demoRef.current) {
+        if (!file && !samplesOnlyRef.current) {
           skipped++;
           continue;
         }
         try {
           const body = new FormData();
-          if (demoRef.current) body.append("sample", d.name);
+          if (samplesOnlyRef.current) body.append("sample", d.name);
           else body.append("file", file as File);
           body.append("checklist", JSON.stringify({ ...checklist, items: d.missing }));
           const res = await fetch("/api/review", { method: "POST", body, signal: ctl.signal });
@@ -593,6 +600,7 @@ export function useReviewSession() {
     pdfsKept,
     clearSession,
     runLive,
+    retentionDays,
   };
 }
 

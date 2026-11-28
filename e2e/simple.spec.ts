@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, signIn, test } from "./fixtures";
 import { tryContractLive } from "./helpers";
 import { readFileSync } from "node:fs";
 
@@ -80,6 +80,7 @@ test("free text typed into the command palette can be asked as a new question", 
 });
 
 test("comparing views appear only with two documents", async ({ page }) => {
+  await signIn(page);
   await page.goto("/");
   await page.locator('input[accept="application/pdf"]').setInputFiles(["one.pdf", "two.pdf"].map((name) => ({ name, mimeType: "application/pdf", buffer: pdf() })));
   await page.getByRole("button", { name: /^Review 2 documents/ }).click();

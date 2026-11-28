@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, signIn, test } from "./fixtures";
 import { tryContractLive } from "./helpers";
 import { readFileSync } from "node:fs";
 
@@ -11,6 +11,7 @@ const files = (names: string[]) => names.map((name) => ({ name, mimeType: "appli
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
 test("ask one more question: only the new question runs, on every document, and merges into the ledger", async ({ page }) => {
+  await signIn(page);
   await page.goto("/");
   await page.locator('input[accept="application/pdf"]').setInputFiles(files(["one.pdf", "two.pdf"]));
   await page.getByRole("button", { name: /^Review 2 documents/ }).click();
@@ -34,6 +35,7 @@ test("ask one more question: only the new question runs, on every document, and 
 });
 
 test("compare shows the same questions side by side and a citation can be copied", async ({ page }) => {
+  await signIn(page);
   await page.goto("/");
   await page.locator('input[accept="application/pdf"]').setInputFiles(files(["one.pdf", "two.pdf"]));
   await page.getByRole("button", { name: /^Review 2 documents/ }).click();

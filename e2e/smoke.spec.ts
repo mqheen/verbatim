@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, signIn, test } from "./fixtures";
 import { tryContractLive } from "./helpers";
 
 // The main flow in mock mode: sample, review, open a cell, see the highlight,
@@ -89,6 +89,7 @@ test("the content pages load, and the eval page shows its empty state or real re
 });
 
 test("a running document can be cancelled and run again, and the Cancel button is on screen", async ({ page }) => {
+  await signIn(page);
   await page.goto("/");
   const pdf = (await import("node:fs")).readFileSync("samples/sample-services-agreement.pdf");
   await page.locator('input[accept="application/pdf"]').setInputFiles(["one.pdf", "two.pdf", "three.pdf"].map((name) => ({ name, mimeType: "application/pdf", buffer: pdf })));

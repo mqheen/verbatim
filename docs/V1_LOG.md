@@ -126,3 +126,26 @@ The plan above, `docs/SETUP_SUPABASE.md`, and the new variables in `.env.example
   - `shared_review()` omits page text, thrown-out quotes and the explanation of any thrown-out answer.
 - **Grants:** every table starts with `revoke all` from the API roles and grants only what a policy backs, because this project's automatic grants are off (default ACLs on the project are also inconsistent between owners, so nothing relies on them).
 - **Test:** `npm run db:rls-test` (`scripts/rls-test.ts`). It creates two throwaway users (`e2e-rls-...@example.test`), seeds user A's data and file the way the server writes it, and runs 62 checks: A can read their own data; B reads nothing of A's (rows, files, listing, signed links); B cannot change or delete A's rows or file and A's data is untouched afterwards; users cannot write server-only data, make themselves admin, or upload straight to the bucket; a signed-out visitor gets a permission error (no grant) on every table; the quota and admin functions are not callable by users; shared links work only for a valid, unrevoked token and leak no user id or page text; **8 simultaneous quota claims against a limit of 3 grant exactly 3**; deleting a user removes their rows and leaves anonymous usage rows. Cleans up after itself. Result on this project: **62 of 62 passed.**
+
+### Phase 2: Sign-in (done)
+
+- **Packages:** `@supabase/supabase-js` and `@supabase/ssr` (the current server-side auth helpers), `server-only` (makes a mistaken client import of server code a build error), and `pg` (dev only, for the migration script).
+- **Clients** (`src/lib/supabase/`): `browser.ts` (publishable key only), `server.ts` (acts as the signed-in user through their cookie, so RLS applies; `currentUser()` uses `getClaims()`, which checks the token signature), `admin.ts` (the secret key, `server-only`, the only place it is read), `config.ts`.
+- **`src/proxy.ts`** refreshes the session cookie with `getClaims()`. It skips requests with no `sb-` cookie, so the landing page costs nothing extra. It authorizes nothing.
+- **Routes:** `/auth/callback` (swaps the code for a session, redirects only to a path on this site, and turns a cancelled or failed sign-in into a message on the home page), `/auth/signout`, and the test-only `/auth/test-login`.
+- **Test-only login:** needs `VERBATIM_E2E_AUTH=1` and answers 404 on Vercel or in a production build whatever the variable says (`testAuthAllowed`, unit tested including `VERCEL`, `VERCEL_ENV`, `VERCEL_URL` and `NODE_ENV=production`).
+- **Signed out:** the landing page, live quote check and saved sample results work exactly as before. The upload area says "Sign in with Google to review your own documents." The server enforces it: a signed-out request that sends a file gets 401 (`auth_required`); named samples still work, with the in-memory limiter (skipped for mock runs outside demo mode, because they cost nothing). `/api/inspect` also needs a session.
+- **Signed in:** a small account menu in the header (name, email, History, Usage, Settings, Sign out, and Owner dashboard for admins). It is in the header, so it does not count against the 10-control budget of the results screen. The upload area appears with the retention note.
+- **Errors:** cancelled and failed sign-ins show a message; an expired session returns 401 with a stable code (`requireUser` in `src/lib/api-auth.ts`); if Google is not enabled in the project the Sign in button says so ("Google sign-in is not turned on for this site yet.") instead of sending the person to an error page.
+- **First sign-in:** if the browser has saved checklists, a toast offers to add them to the account (once per account per browser), through `POST /api/checklists` (validated with the same checklist schema, under RLS).
+- **Tests:** `tests/auth-safety.test.ts`; `e2e/auth.spec.ts` (7 tests); all existing e2e tests that upload now sign in through the test-only login first.
+
+## Not verified without real Google sign-in
+
+Google sign-in is not set up yet, so these could not be checked against the real thing. Everything else uses the test-only login, which creates a real Supabase user and session.
+
+- The Google round trip itself: the consent screen, the redirect to Supabase and back, and `/auth/callback` exchanging a real code. The callback's error branches and its redirect safety are tested; the success branch is not.
+- That the profile row's display name comes from Google's `full_name` or `name` (the trigger reads both and falls back to the email's first part; tested only with `full_name` set by the test login).
+- Redirect URL allow list and Site URL settings in Supabase.
+- Publishing the consent screen, and what Google asks for.
+- Session expiry and refresh across a real long-lived session (the proxy code follows the documented pattern; only the expired-session response is tested).
