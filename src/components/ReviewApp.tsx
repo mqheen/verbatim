@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { decodeShare } from "@/lib/checklist-io";
 import { AppHeader } from "@/components/AppHeader";
 import { DemoBanner } from "@/components/DemoBanner";
@@ -50,6 +50,9 @@ function ReviewAppInner() {
   const tips = useTips();
   const wide = useMediaQuery("(min-width: 1024px)", true);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [hoverId, setHoverId] = useState<string | null>(null); // a row or a quote the pointer is on
+  const [inViewIds, setInViewIds] = useState<string[]>([]); // answers whose quote is on screen in the viewer
+  const inView = useMemo(() => new Set(inViewIds), [inViewIds]);
   const { selected, results, items, files } = session;
   const hasResults = Object.keys(results).length > 0;
   const hasFound = Object.values(results).some((r) => r.state === "done" && r.review.answers.some((a) => a.status === "found"));
@@ -77,6 +80,9 @@ function ReviewAppInner() {
         onSelect={(itemId) => select({ file: selected.file, itemId })}
         onClose={() => select(null)}
         layout={wide ? "pane" : "sheet"}
+        hoverItemId={hoverId}
+        onHoverItem={setHoverId}
+        onViewItems={setInViewIds}
       />
     ) : null;
 
@@ -98,7 +104,7 @@ function ReviewAppInner() {
                 <UploadPanel session={view} />
               </>
             }
-            results={<ResultsSection session={view} fill={wide} />}
+            results={<ResultsSection session={view} fill={wide} hoverId={hoverId} onHover={setHoverId} inView={inView} />}
             viewer={viewer}
           />
         </main>

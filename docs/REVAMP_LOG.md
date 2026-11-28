@@ -271,3 +271,26 @@ Run `npm run dev` with `VERBATIM_MOCK=1` in `.env.local` (no key needed).
 - **Quote prompt change** (whole sentences or clauses): would change eval numbers, so decide before running the eval.
 - **Demo limits:** the defaults (6 per visitor per hour, 100 per day) are guesses. Also set a spend limit in the Anthropic console before deploying.
 - **Key results by file id** if you expect users to upload same-named files from different folders.
+
+---
+
+# Design v2
+
+Working notes for `docs/DESIGN_V2_BRIEF.md`. Direction chosen after the Phase 0 prototypes: **B, Instrument**. The prototypes' screenshots are kept in `docs/screenshots/lab/`; the `/lab` routes, A, C and `roughjs` are gone.
+
+## Phase 1: Instrument direction applied everywhere (done)
+
+- **Tokens and type:** flat paper, hairline rules, one blue (`--verified`) for everything verified, orange only for "thrown out". Radii are 1 to 4px and shadows are gone except on floating panels. Archivo (variable width, set wide for headings) and Spline Sans Mono (labels, numbers, readouts) replace Fraunces and Plex. New wordmark and favicon: a page with a highlighted line in its margin.
+- **Highlights are drawn behind the text.** The page canvas is multiplied over a tint layer, so white paper shows the tint and black glyphs stay black. Nothing is filled or outlined over text. Tints on the always-white page: 10% (quotes), 17% (hovered row), 24% (selected), all the same blue. Contrast of near-black text on the strongest tint is about 11:1 (computed), so it holds in both themes. The selected quote also gets a marker and a rule in the page's left margin.
+- **Markers moved to a left gutter** beside each page, so they never cover text. Markers that would collide are nudged down (`spreadMarkers`, tested).
+- **Ledger view** (the new default): one document, one row per question. Verified rows are full strength with the quote as the hero. "Not in document" rows are one muted line. Thrown-out rows are hatched with an icon and never show the model's explanation. The state column is fixed width and never wraps. Table and Matrix views remain for comparing documents.
+- **Verification readout** under every verified quote: `Exact match · 14 words · p.2 · lines 1-3 · normalized: curly apostrophe, line break`. Built by `src/lib/readout.ts` from the raw quote and the position `locateQuote` already finds. It reports only what the code knows: the quote was an exact match of the normalized text (true for any verified quote), its word count, pages, extracted-text lines, and which formatting differences were present in the raw text. `verify.ts` is untouched.
+- **Counts are the filter**: three large numerals (press to filter, press again to clear), a proportion bar, and a count-up when results arrive (static under reduced motion).
+- **Two-way sync:** hovering a row ghost-tints its quote in the PDF and lights its minimap tick, and hovering a quote lights its row. Rows whose quote is currently on screen get a small blue square.
+- **Minimap:** page tiles, a tick per verified quote, a draggable window, click to jump, arrow keys, and a tooltip with the question. Only verified quotes have ticks: "not in document" and thrown-out answers have no place in the document, so they get none (the brief asked for ticks colored by state; this is why it isn't).
+- **Readout strip** under the counts: real elapsed time per stage (extract, model, check), total, and cost, kept after the run. Times are measured in the browser as each stage event arrives (`src/lib/stage-timings.ts`, tested), so they include the network. Mock runs say "none" for cost.
+- **Instrument details:** numbered section labels, registration marks on the ledger panel and the landing panels, a density switch (comfortable or compact, remembered in storage inside try/catch).
+- **First screen:** no centered hero. A left-aligned statement and a working copy of the quote check on the sample contract's real text (type any quote; the verdict, readout and highlight come from `DocumentIndex`, `locateQuote` and `buildReadout`, in the browser). How it works and Eval pick up the same style.
+- **On a wide screen the viewer now opens by itself** on the first verified answer after a run, so the result and its quote are side by side. Esc closes it. On a phone it waits for a tap.
+- **Housekeeping:** `Legend` removed (the count bar replaces it). `.label`, `.reg`, `.hatch` are in `@layer components` so utilities can override them. The e2e mock delay is now 1.5 s so the cancel test is not a race, and `scripts/e2e-copy.sh` runs the suite from a throwaway copy when a dev server is already running in the folder.
+- **New tests:** `readout`, `minimap` (marks, window, drag math, marker spreading), `stage-timings`, `margin-notes`.

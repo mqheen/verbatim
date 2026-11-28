@@ -5,6 +5,9 @@ import { defineConfig } from "@playwright/test";
 // so even if .env.local has a real key, these tests cannot reach Claude.
 // The server is started and stopped by Playwright (one server at a time).
 const PORT = 3101;
+// Set E2E_BASE_URL to run against a mock-mode server that is already running
+// (Next.js allows one dev server per project folder). Nothing is started then.
+const EXTERNAL = process.env.E2E_BASE_URL;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -12,12 +15,14 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: "list",
-  use: { baseURL: `http://localhost:${PORT}`, viewport: { width: 1440, height: 900 } },
-  webServer: {
-    command: `npx next dev -p ${PORT}`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: false,
-    timeout: 120_000,
-    env: { VERBATIM_MOCK: "1", ANTHROPIC_API_KEY: "", VERBATIM_MOCK_DELAY_MS: "200", VERBATIM_DEMO: "0" },
-  },
+  use: { baseURL: EXTERNAL ?? `http://localhost:${PORT}`, viewport: { width: 1440, height: 900 } },
+  webServer: EXTERNAL
+    ? undefined
+    : {
+        command: `npx next dev -p ${PORT}`,
+        url: `http://localhost:${PORT}`,
+        reuseExistingServer: false,
+        timeout: 120_000,
+        env: { VERBATIM_MOCK: "1", ANTHROPIC_API_KEY: "", VERBATIM_MOCK_DELAY_MS: "1500", VERBATIM_DEMO: "0" },
+      },
 });

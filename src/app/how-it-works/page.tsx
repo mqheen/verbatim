@@ -68,25 +68,28 @@ const faq: { q: string; a: ReactNode }[] = [
 export default function HowItWorksPage() {
   return (
     <PageShell>
-      <p className="text-xs font-medium tracking-wide text-ink-muted uppercase">How it works</p>
+      <p className="label text-ink">How it works</p>
       <h1 className="mt-2 font-serif text-4xl leading-tight font-medium sm:text-5xl">A model reads. The code checks.</h1>
       <p className="mt-4 max-w-2xl text-lg text-ink-muted">
         Language models are good at finding the relevant passage and bad at admitting when they made one up. Verbatim lets the model do the reading, then refuses to show any answer whose quote it can&apos;t find word for word in the document.
       </p>
 
       <section aria-labelledby="pipeline" className="mt-12">
-        <h2 id="pipeline" className="font-serif text-2xl font-medium">
-          The pipeline
-        </h2>
+        <div className="flex items-baseline gap-3 border-b border-rule pb-2">
+          <span className="label text-ink" aria-hidden>01</span>
+          <h2 id="pipeline" className="font-serif text-2xl font-medium">
+            The pipeline
+          </h2>
+        </div>
         <ol className="mt-5 grid gap-3 md:grid-cols-4">
           {steps.map((s, i) => (
             <li key={s.title} className="relative">
               <Card className="h-full p-4">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-md bg-verified-soft text-verified-ink">
+                  <span className="flex h-8 w-8 items-center justify-center bg-verified-soft text-verified-ink">
                     <s.icon className="h-4 w-4" aria-hidden />
                   </span>
-                  <span className="text-xs text-ink-muted tabular-nums">Step {i + 1}</span>
+                  <span className="label tabular-nums">Step {i + 1}</span>
                 </div>
                 <h3 className="mt-3 font-serif text-lg font-medium">{s.title}</h3>
                 <p className="mt-1 text-sm text-ink-muted">{s.body}</p>
@@ -98,9 +101,12 @@ export default function HowItWorksPage() {
       </section>
 
       <section aria-labelledby="states" className="mt-14">
-        <h2 id="states" className="font-serif text-2xl font-medium">
-          Three possible answers
-        </h2>
+        <div className="flex items-baseline gap-3 border-b border-rule pb-2">
+          <span className="label text-ink" aria-hidden>02</span>
+          <h2 id="states" className="font-serif text-2xl font-medium">
+            Three possible answers
+          </h2>
+        </div>
         <p className="mt-1 text-ink-muted">No verified quote, no answer. Every cell is one of these, and each has its own icon and style so you never rely on color alone.</p>
         <div className="mt-5 grid gap-3 md:grid-cols-3">
           <Card className="border-verified/40 bg-verified-soft p-4">
@@ -115,7 +121,7 @@ export default function HowItWorksPage() {
             </p>
             <p className="mt-2 text-sm text-ink-muted">The model said the document doesn&apos;t answer the question. Nothing to check, and nothing claimed.</p>
           </Card>
-          <Card className="border-thrown/50 bg-thrown-soft p-4">
+          <Card className="hatch border-thrown/50 p-4">
             <p className="flex items-center gap-2 font-medium text-thrown-ink">
               <TriangleAlert className="h-4 w-4" aria-hidden /> Thrown out
             </p>
@@ -125,9 +131,12 @@ export default function HowItWorksPage() {
       </section>
 
       <section aria-labelledby="check" className="mt-14">
-        <h2 id="check" className="font-serif text-2xl font-medium">
-          What the check does, exactly
-        </h2>
+        <div className="flex items-baseline gap-3 border-b border-rule pb-2">
+          <span className="label text-ink" aria-hidden>03</span>
+          <h2 id="check" className="font-serif text-2xl font-medium">
+            What the check does, exactly
+          </h2>
+        </div>
         <ul className="mt-4 max-w-2xl list-disc space-y-2 pl-5 text-ink-muted marker:text-ink-faint">
           <li>Both the document and the quote are normalized the same way: curly quotes, dashes, line-break hyphens, whitespace and case are flattened. Words and numbers are untouched.</li>
           <li>A quote must be at least four words, so a phrase like &ldquo;the Company&rdquo; can&apos;t match by accident.</li>
@@ -138,10 +147,13 @@ export default function HowItWorksPage() {
       </section>
 
       <section aria-labelledby="faq" className="mt-14">
-        <h2 id="faq" className="font-serif text-2xl font-medium">
-          Questions
-        </h2>
-        <div className="mt-4 divide-y divide-line rounded-lg border border-line bg-surface">
+        <div className="flex items-baseline gap-3 border-b border-rule pb-2">
+          <span className="label text-ink" aria-hidden>04</span>
+          <h2 id="faq" className="font-serif text-2xl font-medium">
+            Questions
+          </h2>
+        </div>
+        <div className="mt-4 divide-y divide-line border border-line bg-surface">
           {faq.map((f) => (
             <details key={f.q} className="group px-4 py-3">
               <summary className="cursor-pointer list-none font-medium marker:hidden [&::-webkit-details-marker]:hidden">

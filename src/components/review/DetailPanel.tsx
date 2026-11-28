@@ -7,6 +7,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { showExplanation, STATUS_LABELS } from "@/lib/display";
 import { answerPosition, stepAnswer } from "@/lib/answer-nav";
 import { buildHighlights, highlightsOnPage } from "@/lib/highlights";
+import { buildReadout } from "@/lib/readout";
 import { isTypingTarget } from "@/lib/shortcuts";
 import type { ChecklistItem, DocumentReview } from "@/lib/types";
 import PdfViewer from "./PdfViewer";
@@ -46,6 +47,9 @@ export function DetailPanel({
   onSelect,
   onClose,
   layout = "pane",
+  hoverItemId = null,
+  onHoverItem,
+  onViewItems,
 }: {
   items: ChecklistItem[];
   review: DocumentReview;
@@ -56,6 +60,9 @@ export function DetailPanel({
   onSelect: (itemId: string) => void;
   onClose: () => void;
   layout?: "pane" | "sheet"; // sheet: full screen on narrow screens, with a Back button
+  hoverItemId?: string | null;
+  onHoverItem?: (itemId: string | null) => void;
+  onViewItems?: (itemIds: string[]) => void;
 }) {
   const answer = review.answers.find((a) => a.itemId === itemId);
   const question = items.find((i) => i.id === itemId);
@@ -101,7 +108,12 @@ export function DetailPanel({
       aria-label="Answer viewer. Left and right arrow keys step through answers."
       className={`flex flex-col outline-none ${layout === "sheet" ? "h-dvh" : "h-full"}`}
     >
-      <div className="shrink-0 space-y-2 border-b border-line p-4">
+      <div className="shrink-0 space-y-2 border-b border-rule p-4">
+        <div className="flex items-center gap-2">
+          <span className="label text-ink" aria-hidden>03</span>
+          <span className="label font-semibold text-ink">Document</span>
+          <span className="label ml-auto max-w-[55%] truncate normal-case tracking-normal">{fileName}</span>
+        </div>
         {layout === "sheet" && (
           <Button variant="secondary" size="sm" onClick={onClose}>
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Back to results
@@ -109,9 +121,8 @@ export function DetailPanel({
         )}
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="truncate text-xs text-ink-muted">{fileName}</p>
-            <h3 className="mt-0.5 font-serif text-lg leading-snug font-medium">
-              <span className="mr-1.5 text-ink-muted tabular-nums">{number}.</span>
+            <h3 className="font-serif text-lg leading-snug font-medium">
+              <span className="mr-1.5 font-mono text-sm text-ink-muted tabular-nums">Q{String(number).padStart(2, "0")}</span>
               {question.question}
             </h3>
           </div>
@@ -128,17 +139,17 @@ export function DetailPanel({
           <Button size="sm" onClick={() => next && onSelect(next)} disabled={!next}>
             Next <ChevronRight className="h-3.5 w-3.5" aria-hidden />
           </Button>
-          <span className="text-xs text-ink-muted tabular-nums" aria-live="polite">
+          <span className="label tabular-nums" aria-live="polite">
             {pos.index ? `${pos.index} of ${pos.total}` : `${pos.total} answers`}
           </span>
-          <label className="ml-auto flex items-center gap-1.5 text-xs text-ink-muted">
+          <label className="label ml-auto flex items-center gap-1.5 normal-case tracking-normal">
             <input type="checkbox" checked={skipEmpty} onChange={(e) => setSkipEmpty(e.target.checked)} />
             Skip &ldquo;{STATUS_LABELS.not_found}&rdquo;
           </label>
         </div>
       </div>
 
-      <div className="max-h-[34%] shrink-0 space-y-2 overflow-y-auto border-b border-line px-4 py-3">
+      <div className="max-h-[38%] shrink-0 space-y-2 overflow-y-auto border-b border-line px-4 py-3">
         {answer.status === "found" && showExplanation(answer) && <p className="text-sm">{answer.explanation}</p>}
         {answer.status === "not_found" && (
           <p className="text-sm text-ink-muted">
@@ -156,9 +167,10 @@ export function DetailPanel({
                 <button
                   type="button"
                   onClick={() => setNonce((n) => n + 1)}
-                  className="w-full rounded-md border-l-4 border-verified bg-verified-soft px-3 py-2 text-left text-sm hover:bg-verified-hl"
+                  className="w-full border-l-[3px] border-verified bg-verified-soft px-3 py-2 text-left hover:bg-verified-hl"
                 >
-                  &ldquo;{q.text}&rdquo; <span className="text-xs text-ink-muted">(page {q.page})</span>
+                  <span className="block text-sm leading-snug font-medium">&ldquo;{q.text}&rdquo;</span>
+                  <span className="mt-1 block font-mono text-[10.5px] leading-relaxed text-ink-muted">{buildReadout(pages, q.text, q.page).text}</span>
                 </button>
               </li>
             ))}
@@ -170,6 +182,7 @@ export function DetailPanel({
         <Tabs
           label="Document view"
           size="sm"
+          className="self-start"
           value={view}
           onChange={setView}
           items={[
@@ -194,6 +207,9 @@ export function DetailPanel({
               labels={labels}
               onSelectItem={onSelect}
               onFail={onPdfFail}
+              hoverItemId={hoverItemId}
+              onHoverItem={onHoverItem}
+              onViewItems={onViewItems}
             />
           ) : (
             <TextView
@@ -209,10 +225,10 @@ export function DetailPanel({
 
       {answer.droppedQuotes.length > 0 && (
         <div className="max-h-[22%] shrink-0 overflow-y-auto border-t border-line px-4 py-3">
-          <p className="text-xs font-medium text-thrown-ink">Thrown out. Searched the whole document. This text isn&apos;t in it.</p>
+          <p className="label text-thrown-ink">Thrown out. Searched the whole document. This text isn&apos;t in it.</p>
           <ul className="mt-1.5 space-y-1">
             {answer.droppedQuotes.map((q, i) => (
-              <li key={i} className="rounded-md bg-thrown-soft px-3 py-1.5 text-sm text-thrown-ink line-through decoration-thrown/60">
+              <li key={i} className="hatch border-l-[3px] border-thrown px-3 py-1.5 text-sm text-thrown-ink line-through decoration-thrown/60">
                 &ldquo;{q}&rdquo;
               </li>
             ))}

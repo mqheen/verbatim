@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
-import { Fraunces, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { Archivo, Spline_Sans_Mono } from "next/font/google";
 import "./globals.css";
 
 // Fonts are downloaded at build time and served from this app, so visitors
 // never request Google Fonts directly.
-const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", axes: ["opsz", "SOFT"] });
-const plexSans = IBM_Plex_Sans({ subsets: ["latin"], variable: "--font-plex-sans", weight: ["400", "500", "600"] });
-const plexMono = IBM_Plex_Mono({ subsets: ["latin"], variable: "--font-plex-mono", weight: ["400", "500"] });
+// Archivo (variable width) for everything, set wide for headings. Spline Sans
+// Mono for labels, numbers and readouts: its figures are truly tabular.
+const archivo = Archivo({ subsets: ["latin"], variable: "--font-archivo", axes: ["wdth"] });
+const splineMono = Spline_Sans_Mono({ subsets: ["latin"], variable: "--font-spline-mono" });
 
 export const metadata: Metadata = {
   title: { default: "Verbatim", template: "%s · Verbatim" },
@@ -19,7 +20,7 @@ const themeScript = `(function(){try{var t=localStorage.getItem("verbatim-theme"
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${plexSans.variable} ${plexMono.variable} h-full`} suppressHydrationWarning>
+    <html lang="en" className={`${archivo.variable} ${splineMono.variable} h-full`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

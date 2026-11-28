@@ -26,7 +26,7 @@ export function TextPage({ text, ranges: located, loose }: { text: string; range
     if (s < pos) return;
     parts.push(text.slice(pos, s));
     parts.push(
-      <mark key={i} className="rounded-sm bg-verified-hl-strong px-0.5 text-ink">
+      <mark key={i} className="bg-verified-hl px-0.5 text-ink shadow-[inset_0_-2px_0_var(--verified)]">
         {text.slice(s, e)}
       </mark>,
     );
@@ -34,7 +34,7 @@ export function TextPage({ text, ranges: located, loose }: { text: string; range
   });
   parts.push(text.slice(pos));
   return (
-    <pre className="max-h-[70vh] overflow-auto rounded-md border border-line bg-paper p-4 font-sans text-sm leading-relaxed whitespace-pre-wrap text-ink">
+    <pre className="max-h-[70vh] overflow-auto border border-line bg-paper p-4 font-sans text-sm leading-relaxed whitespace-pre-wrap text-ink">
       {parts}
     </pre>
   );

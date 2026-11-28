@@ -9,7 +9,7 @@ export function CardHeader({ title, eyebrow, actions, className }: { title: Reac
   return (
     <div className={cn("flex items-start justify-between gap-3", className)}>
       <div className="min-w-0">
-        {eyebrow && <p className="text-[11px] font-medium tracking-wide text-ink-muted uppercase">{eyebrow}</p>}
+        {eyebrow && <p className="label">{eyebrow}</p>}
         <h2 className="font-serif text-lg leading-tight font-medium text-ink">{title}</h2>
       </div>
       {actions && <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}

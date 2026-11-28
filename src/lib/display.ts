@@ -46,3 +46,11 @@ export function nothingInDocument(review: DocumentReview): boolean {
 export function showExplanation(answer: VerifiedAnswer): boolean {
   return answer.status !== "unsupported" && oneLine(answer.explanation).length > 0;
 }
+
+// Why the quote check rejected a quote, in words. These are the reasons
+// DocumentIndex.check() reports; nothing is guessed.
+export function checkReason(reason: "too_short" | "has_ellipsis" | "not_in_document"): string {
+  if (reason === "too_short") return "Too short to count as a quote, so it was not searched for.";
+  if (reason === "has_ellipsis") return "Contains an ellipsis, so it was not searched for.";
+  return "Searched every page. This text is not in the document.";
+}

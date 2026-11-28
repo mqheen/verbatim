@@ -10,6 +10,7 @@ import { buildReport, reportToJson } from "@/lib/report";
 import { validateFiles } from "@/lib/upload";
 import { readReviewStream } from "@/lib/review-client";
 import { summarizeRun } from "@/lib/run-status";
+import { stageTimings, type StageMark, type StageTimings } from "@/lib/stage-timings";
 import type { Stage } from "@/lib/stages";
 import { sampleUrl, type Sample } from "@/lib/samples";
 import type { Checklist, ChecklistItem, DocumentReview } from "@/lib/types";
@@ -18,7 +19,7 @@ export type FileResult =
   | { state: "waiting" }
   | { state: "cancelled" }
   | { state: "running"; stage: Stage; mock: boolean }
-  | { state: "done"; review: DocumentReview; pages: string[] }
+  | { state: "done"; review: DocumentReview; pages: string[]; timings: StageTimings }
   | { state: "error"; error: string };
 
 // What /api/inspect said about a file, or that it could not be read.
@@ -161,6 +162,9 @@ export function useReviewSession() {
     const ctl = new AbortController();
     j.controllers.set(name, ctl);
     setResults((r) => ({ ...r, [name]: { state: "running", stage: "extracting", mock: false } }));
+    // Real elapsed time per stage, measured here as each stage event arrives.
+    const startedAt = performance.now();
+    const marks: StageMark[] = [];
     try {
       const body = new FormData();
       // In demo mode the server only accepts the name of a sample document.
@@ -169,12 +173,20 @@ export function useReviewSession() {
       body.append("checklist", JSON.stringify(list));
       const res = await fetch("/api/review", { method: "POST", body, signal: ctl.signal });
       const data = await readReviewStream(res, (stage, isMock) => {
+        marks.push({ stage, t: performance.now() });
         setMock(isMock);
         setResults((r) => ({ ...r, [name]: { state: "running", stage, mock: isMock } }));
       });
       setMock(data.mock);
       j.status.set(name, "done");
-      setResults((r) => ({ ...r, [name]: { state: "done", review: data.review, pages: data.pages } }));
+      marks.push({ stage: "done", t: performance.now() });
+      const timings = stageTimings(startedAt, marks);
+      setResults((r) => ({ ...r, [name]: { state: "done", review: data.review, pages: data.pages, timings } }));
+      // On a wide screen the viewer opens by itself on the first verified answer, so the
+      // result and its quote are side by side. On a phone the viewer is a full screen sheet,
+      // so it waits for a tap.
+      const first = data.review.answers.find((a) => a.status === "found");
+      if (first && window.matchMedia("(min-width: 1024px)").matches) setSelected((cur) => cur ?? { file: name, itemId: first.itemId });
     } catch (err) {
       if (ctl.signal.aborted) {
         j.status.set(name, "cancelled");

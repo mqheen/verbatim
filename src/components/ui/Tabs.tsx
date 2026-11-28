@@ -42,7 +42,7 @@ export function Tabs<T extends string>({
   }
 
   return (
-    <div role="tablist" aria-label={label} className={cn("inline-flex rounded-md border border-line bg-surface-2 p-0.5", className)}>
+    <div role="tablist" aria-label={label} className={cn("inline-flex border border-rule bg-surface", className)}>
       {items.map((it, i) => {
         const active = it.value === value;
         return (
@@ -64,9 +64,9 @@ export function Tabs<T extends string>({
               move(i, e.key === "ArrowRight" ? 1 : -1);
             }}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-[5px] font-medium transition-colors duration-150 disabled:opacity-40",
-              size === "sm" ? "h-7 px-2 text-xs" : "h-8 px-3 text-sm",
-              active ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink",
+              "inline-flex items-center gap-1.5 border-r border-line font-mono tracking-wider uppercase transition-colors duration-150 last:border-r-0 disabled:opacity-40",
+              size === "sm" ? "h-7 px-2 text-[10.5px]" : "h-8 px-3 text-xs",
+              active ? "bg-ink text-paper" : "text-ink-muted hover:bg-surface-2 hover:text-ink",
             )}
           >
             {it.label}

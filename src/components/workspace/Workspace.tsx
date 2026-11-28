@@ -52,7 +52,7 @@ export function Workspace({
   if (!wide) {
     return (
       <div className="mx-auto w-full max-w-3xl px-4 pt-4 pb-16">
-        <section className="rounded-lg border border-line bg-surface">
+        <section className="border border-line bg-surface">
           <button
             type="button"
             className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium"
@@ -78,12 +78,12 @@ export function Workspace({
     <div className="grid h-[calc(100dvh-3.5rem-var(--banner-h,0px))] grid-cols-[auto_minmax(0,1fr)_auto]">
       <aside
         aria-label="Checklist and documents"
-        className={cn("relative flex flex-col border-r border-line bg-paper transition-[width] duration-200", leftOpen ? "w-[340px]" : "w-12")}
+        className={cn("relative flex flex-col border-r border-rule bg-paper transition-[width] duration-200", leftOpen ? "w-[340px]" : "w-12")}
       >
         {leftOpen ? (
           <>
             <div className="flex items-center justify-between px-4 pt-3">
-              <p className="text-xs font-medium tracking-wide text-ink-muted uppercase">Setup</p>
+              <div className="flex items-center gap-2"><span className="label text-ink" aria-hidden>01</span><p className="label font-semibold text-ink">Setup</p></div>
               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setLeftOpen(false)} aria-label="Collapse checklist and documents">
                 <PanelLeftClose className="h-4 w-4" aria-hidden />
               </Button>
@@ -108,7 +108,7 @@ export function Workspace({
       </section>
 
       {viewerOpen && (
-        <aside aria-label="Document viewer" className="w-[min(46vw,680px)] animate-fade-in overflow-hidden border-l border-line bg-paper">
+        <aside aria-label="Document viewer" className="w-[min(46vw,680px)] animate-fade-in overflow-hidden border-l border-rule bg-paper">
           {viewer}
         </aside>
       )}

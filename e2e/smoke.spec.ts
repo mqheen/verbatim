@@ -47,7 +47,7 @@ test("a thrown-out answer never shows its explanation", async ({ page }) => {
   await page.getByRole("button", { name: "Try a contract" }).first().click();
   const thrown = page.locator("[data-cell-status=unsupported]").first();
   await expect(thrown).toBeVisible({ timeout: 30_000 });
-  await expect(thrown).toContainText("Quote not found in document");
+  await expect(thrown).toContainText("its quote is not in the document");
   await expect(thrown).not.toContainText("invented answer");
 });
 

@@ -1,109 +1,180 @@
 "use client";
 
 import { Download, FileJson, FileSpreadsheet, Printer } from "lucide-react";
-import { Popover } from "@/components/ui/Popover";
 import { useMemo, useState } from "react";
+import { cn } from "@/components/ui/cn";
+import { Popover } from "@/components/ui/Popover";
+import { SectionLabel } from "@/components/ui/SectionLabel";
 import { STATUS_LABELS } from "@/lib/display";
-import { countStatuses, matchCount, type StatusCounts, type StatusFilter } from "@/lib/summary";
-import { FilterBar, type ResultsView } from "./FilterBar";
+import { readString, writeString } from "@/lib/storage";
+import { countStatuses, isFiltering, matchCount, type StatusCounts, type StatusFilter } from "@/lib/summary";
+import { CountBar } from "./CountBar";
+import { Density, FilterBar, type ResultsView } from "./FilterBar";
 import { buildGridModel } from "./gridModel";
-import { Legend } from "./Legend";
+import { Ledger } from "./Ledger";
 import { MatrixView } from "./MatrixView";
 import { ResultsList } from "./ResultsList";
 import { ResultsTable } from "./ResultsTable";
+import { ReplayButton } from "./ReplayPanel";
+import { RunRowStatus } from "./RunRowStatus";
+import { StageReadout } from "./StageReadout";
+import type { DocumentReview } from "@/lib/types";
 import type { ReviewSession } from "./useReviewSession";
+import { FileText } from "lucide-react";
 
-// The middle zone: toolbar, filters, notices, and the results view. On wide
+const countsLine = (review: DocumentReview) => {
+  const c = countStatuses(review);
+  return `${c.found} verified · ${c.not_found} not in doc · ${c.unsupported} thrown out`;
+};
+
+const DENSITY_KEY = "verbatim-density";
+
+// The middle zone: counts, filters, notices, and the results view. On wide
 // screens it fills the remaining height and the view scrolls on its own.
-export function ResultsSection({ session, fill }: { session: ReviewSession; fill: boolean }) {
+export function ResultsSection({
+  session,
+  fill,
+  hoverId,
+  onHover,
+  inView,
+}: {
+  session: ReviewSession;
+  fill: boolean;
+  hoverId: string | null;
+  onHover: (id: string | null) => void;
+  inView: ReadonlySet<string>;
+}) {
   const { emptyDocs, results, items, selected } = session;
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
-  const [view, setView] = useState<ResultsView>("table");
+  const [view, setView] = useState<ResultsView>("ledger");
+  const [density, setDensity] = useState<Density>(() => (readString(DENSITY_KEY) === "compact" ? "compact" : "comfortable"));
+  const [docChoice, setDocChoice] = useState<string | null>(null);
 
   const model = useMemo(
     () => buildGridModel(results, items, filter, query, selected, session.setSelected, session.files, { cancel: session.cancel, retry: session.retry }),
     [results, items, filter, query, selected, session.setSelected, session.files, session.cancel, session.retry],
   );
-  const reviews = useMemo(() => Object.values(results).flatMap((r) => (r.state === "done" ? [r.review] : [])), [results]);
+  const doneDocs = useMemo(() => Object.entries(results).flatMap(([name, r]) => (r.state === "done" ? [[name, r] as const] : [])), [results]);
+  const pending = Object.entries(results).filter(([, r]) => r.state !== "done");
+  const activeName = (selected && results[selected.file]?.state === "done" ? selected.file : null) ?? (docChoice && results[docChoice]?.state === "done" ? docChoice : null) ?? doneDocs[0]?.[0] ?? null;
+  const active = activeName ? results[activeName] : undefined;
+  const activeDone = active?.state === "done" ? active : null;
+
+  const scoped = useMemo(() => (view === "ledger" ? doneDocs.filter(([n]) => n === activeName) : doneDocs), [view, doneDocs, activeName]);
   const counts = useMemo(
     () =>
-      reviews.reduce<StatusCounts>(
-        (acc, r) => {
-          const c = countStatuses(r);
+      scoped.reduce<StatusCounts>(
+        (acc, [, r]) => {
+          const c = countStatuses(r.review);
           return { found: acc.found + c.found, not_found: acc.not_found + c.not_found, unsupported: acc.unsupported + c.unsupported };
         },
         { found: 0, not_found: 0, unsupported: 0 },
       ),
-    [reviews],
+    [scoped],
   );
+  const reviews = scoped.map(([, r]) => r.review);
+  const firstFoundId = activeDone?.review.answers.find((a) => a.status === "found")?.itemId ?? null;
 
-  const body = view === "matrix" ? <MatrixView model={model} /> : fill ? <ResultsTable model={model} fill /> : <ResultsList model={model} />;
+  function pickDensity(d: Density) {
+    setDensity(d);
+    writeString(DENSITY_KEY, d);
+  }
+
+  const body =
+    view === "ledger" ? (
+      activeDone && activeName ? (
+        <Ledger
+          review={activeDone.review}
+          items={items}
+          pages={activeDone.pages}
+          filter={filter}
+          query={query}
+          selectedId={selected?.file === activeName ? selected.itemId : null}
+          hoverId={hoverId}
+          inView={inView}
+          onSelect={(itemId) => session.setSelected({ file: activeName, itemId })}
+          onHover={onHover}
+          anchorId={firstFoundId}
+        />
+      ) : null
+    ) : view === "matrix" ? (
+      <MatrixView model={model} />
+    ) : fill ? (
+      <ResultsTable model={model} fill />
+    ) : (
+      <ResultsList model={model} />
+    );
 
   return (
-    <div className={fill ? "flex h-full min-h-0 flex-col px-5 pt-4 pb-4" : ""}>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 id="results-title" className="font-serif text-xl font-medium">
-          Results
-        </h2>
-        <Popover
-          label={
-            <>
-              <Download className="h-3.5 w-3.5" aria-hidden /> Export
-            </>
-          }
-          buttonProps={{ size: "sm", "aria-label": "Export results" }}
-          panelClassName="w-60"
-        >
-          {(close) => (
-            <ul className="text-sm">
-              {[
-                { icon: FileSpreadsheet, label: "CSV (spreadsheet)", run: session.exportCsv },
-                { icon: FileJson, label: "JSON (full results)", run: session.exportJson },
-                { icon: Printer, label: "Printable report", run: session.printReport },
-              ].map(({ icon: Icon, label, run }) => (
-                <li key={label}>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left hover:bg-surface-2"
-                    onClick={() => {
-                      close();
-                      run();
-                    }}
-                  >
-                    <Icon className="h-4 w-4 text-ink-muted" aria-hidden /> {label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Popover>
-      </div>
+    <div data-density={density} className={fill ? "flex h-full min-h-0 flex-col px-5 pt-4 pb-4" : ""}>
+      <SectionLabel
+        index="02"
+        id="results-title"
+        right={
+          <Popover
+            label={
+              <>
+                <Download className="h-3.5 w-3.5" aria-hidden /> Export
+              </>
+            }
+            buttonProps={{ size: "sm", "aria-label": "Export results" }}
+            panelClassName="w-60"
+          >
+            {(close) => (
+              <ul className="text-sm">
+                {[
+                  { icon: FileSpreadsheet, label: "CSV (spreadsheet)", run: session.exportCsv },
+                  { icon: FileJson, label: "JSON (full results)", run: session.exportJson },
+                  { icon: Printer, label: "Printable report", run: session.printReport },
+                ].map(({ icon: Icon, label, run }) => (
+                  <li key={label}>
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-2 px-2.5 py-2 text-left hover:bg-surface-2"
+                      onClick={() => {
+                        close();
+                        run();
+                      }}
+                    >
+                      <Icon className="h-4 w-4 text-ink-muted" aria-hidden /> {label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Popover>
+        }
+      >
+        Results
+      </SectionLabel>
+
+      {doneDocs.length > 0 && (
+        <div className="mt-3">
+          <CountBar counts={counts} filter={filter} onFilter={setFilter} />
+        </div>
+      )}
+
+      {view === "ledger" && activeDone && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div className="min-w-0 flex-1 basis-80">
+            <StageReadout timings={activeDone.timings} usage={activeDone.review.usage} mock={session.mock} />
+          </div>
+          {activeName && <ReplayButton name={activeName} review={activeDone.review} pages={activeDone.pages} items={items} />}
+        </div>
+      )}
 
       <div className="mt-3">
-        <FilterBar
-          filter={filter}
-          onFilter={setFilter}
-          query={query}
-          onQuery={setQuery}
-          view={view}
-          onView={setView}
-          counts={counts}
-          matches={matchCount(reviews, filter, query)}
-          showViewToggle
-        />
-      </div>
-      <div className="mt-2.5">
-        <Legend />
+        <FilterBar query={query} onQuery={setQuery} view={view} onView={setView} density={density} onDensity={pickDensity} matches={matchCount(reviews, filter, query)} filtering={isFiltering(filter, query)} />
       </div>
 
       {session.mock && (
-        <p className="mt-3 rounded-md border border-thrown/40 bg-thrown-soft px-3 py-1.5 text-xs text-thrown-ink">
+        <p className="label mt-3 border border-dashed border-line-strong bg-surface px-3 py-1.5 normal-case tracking-normal">
           Mock mode: answers come from a keyword matcher, not Claude. Use it only to try the interface.
         </p>
       )}
       {emptyDocs.length > 0 && (
-        <div className="mt-3 rounded-md border border-thrown/40 bg-thrown-soft px-3 py-2 text-sm text-thrown-ink">
+        <div className="mt-3 border border-thrown/40 bg-thrown-soft px-3 py-2 text-sm text-thrown-ink">
           Every answer for{" "}
           {emptyDocs.map((n, i) => (
             <span key={n}>
@@ -111,13 +182,38 @@ export function ResultsSection({ session, fill }: { session: ReviewSession; fill
               <span className="font-medium">{n}</span>
             </span>
           ))}{" "}
-          was &ldquo;{STATUS_LABELS.not_found}&rdquo;. The checklist may not fit {emptyDocs.length === 1 ? "this document" : "these documents"}. Try a different
-          template or write your own questions.
+          was &ldquo;{STATUS_LABELS.not_found}&rdquo;. The checklist may not fit {emptyDocs.length === 1 ? "this document" : "these documents"}. Try a different template or write your own questions.
         </div>
       )}
       {session.checklistChanged && <p className="mt-2 text-xs text-ink-muted">You edited the checklist after running. Run again to fill in new questions.</p>}
 
-      <div className={fill ? "mt-3 min-h-0 flex-1" : "mt-3"}>{body}</div>
+      {view === "ledger" && (doneDocs.length > 1 || pending.length > 0) && (
+        <div className="mt-3 border border-line bg-surface" aria-label="Documents">
+          <ul className="divide-y divide-line">
+            {Object.entries(results).map(([name, r]) => (
+              <li key={name} className={cn("flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2", name === activeName && "bg-verified-soft")}>
+                {r.state === "done" ? (
+                  <button type="button" onClick={() => setDocChoice(name)} aria-pressed={name === activeName} className="flex min-w-0 items-center gap-2 text-left text-sm font-medium">
+                    <FileText className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden />
+                    <span className="truncate">{name}</span>
+                    <span className="label shrink-0 tabular-nums normal-case tracking-normal">{countsLine(r.review)}</span>
+                  </button>
+                ) : (
+                  <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+                    <FileText className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden />
+                    <span className="truncate">{name}</span>
+                  </span>
+                )}
+                {r.state !== "done" && <RunRowStatus result={r} file={model.fileFor(name)} onCancel={() => session.cancel(name)} onRetry={() => session.retry(name)} />}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className={cn("mt-4 border", view === "ledger" ? "reg border-line bg-surface" : "border-transparent", fill && "flex min-h-0 flex-1 flex-col")}>
+        <div className={cn(fill && "min-h-0 flex-1", fill && view === "ledger" && "overflow-y-auto")}>{body}</div>
+      </div>
     </div>
   );
 }

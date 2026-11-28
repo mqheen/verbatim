@@ -1,118 +1,125 @@
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------------------
-   Design tokens. Every color in the app comes from these variables, so the
-   light "paper" theme and the dark "ink" theme only differ here. Components
-   use the Tailwind names mapped in @theme below (bg-paper, text-verified...).
+   Design tokens, "instrument" direction. Flat paper, hairline rules, one sharp
+   blue for everything verified, and an orange that only ever means "thrown out".
+   Every color in the app comes from these variables, so light and dark differ
+   only here. Components use the Tailwind names mapped in @theme below.
 
    Contrast (WCAG AA, 4.5:1 for text) was checked for ink, ink-muted, verified,
-   thrown, and danger against paper and surface in both themes.
+   thrown and absent against paper and surface in both themes. The tints used to
+   mark quotes on a PDF page are checked separately (see highlights below).
    --------------------------------------------------------------------------- */
 
 :root {
   color-scheme: light;
-  --paper: #f6f2ea; /* page background: warm off-white */
-  --surface: #fffdf8; /* cards and panels */
-  --surface-2: #efe9de; /* subtle fills, table headers */
-  --surface-3: #e6dfd2; /* hover on fills */
-  --ink: #1f1b16; /* main text */
-  --ink-muted: #5d554a; /* secondary text */
-  --ink-faint: #8b8275; /* decorative only, never body text */
-  --line: #e0d8ca;
-  --line-strong: #c9bdaa;
+  --paper: #f4f4f1;
+  --surface: #fbfbf9;
+  --surface-2: #ecece7;
+  --surface-3: #e1e1da;
+  --ink: #0b0b0a;
+  --ink-muted: #52524c;
+  --ink-faint: #8a8a82; /* decorative only, never body text */
+  --line: #d4d4cb; /* hairlines */
+  --line-strong: #9a9a90;
+  --rule: #0b0b0a; /* structural frames and the heavy rule under section labels */
 
-  --verified: #0d7466; /* confident teal */
-  --verified-ink: #0b5a50;
-  --verified-soft: #dcefe9;
-  --verified-hl: rgb(13 116 102 / 0.2); /* PDF highlight */
-  --verified-hl-strong: rgb(13 116 102 / 0.36);
+  --verified: #1230ff;
+  --verified-ink: #1230ff;
+  --verified-soft: rgb(18 48 255 / 0.07);
+  --verified-hl: rgb(18 48 255 / 0.14);
+  --verified-hl-strong: rgb(18 48 255 / 0.3);
 
-  --thrown: #a84f0a; /* amber */
-  --thrown-ink: #87400a;
-  --thrown-soft: #f8e9d4;
-  --thrown-stripe: rgb(168 79 10 / 0.07);
+  --thrown: #c2410c;
+  --thrown-ink: #9a3412;
+  --thrown-soft: rgb(194 65 12 / 0.08);
+  --thrown-stripe: rgb(194 65 12 / 0.14);
 
-  --absent: #6a6357; /* quiet neutral */
-  --absent-soft: #ebe5da;
+  --absent: #62625b;
+  --absent-soft: #ecece7;
 
   --danger: #b42318;
   --danger-soft: #fbe4e1;
-  --focus: #2457c5;
+  --focus: #1230ff;
 
-  --sheet: #ffffff; /* rendered PDF pages are white paper in both themes */
-  --sheet-ink: #2a2620; /* text drawn on a sheet */
-  --primary: #1f1b16; /* primary button: ink on paper */
-  --primary-ink: #fffdf8;
+  --sheet: #ffffff; /* PDF pages are white paper in both themes */
+  --sheet-ink: #111111;
+  --primary: #0b0b0a;
+  --primary-ink: #f4f4f1;
 
-  --shadow-sm: 0 1px 2px rgb(60 45 20 / 0.06);
-  --shadow-md: 0 1px 2px rgb(60 45 20 / 0.05), 0 4px 14px rgb(60 45 20 / 0.07);
-  --shadow-lg: 0 2px 6px rgb(60 45 20 / 0.06), 0 16px 40px rgb(60 45 20 / 0.12);
+  /* Tints for quotes on a PDF page. The page is always white, so these are the
+     same in both themes. They sit behind the text and never cover glyphs. */
+  --hl-tint: rgb(18 48 255 / 0.1);
+  --hl-tint-hover: rgb(18 48 255 / 0.17);
+  --hl-tint-strong: rgb(18 48 255 / 0.24);
+
+  --shadow-sm: none;
+  --shadow-md: 0 1px 0 rgb(0 0 0 / 0.04), 0 10px 28px rgb(20 20 30 / 0.12);
+  --shadow-lg: 0 1px 0 rgb(0 0 0 / 0.05), 0 18px 48px rgb(20 20 30 / 0.18);
 }
 
-/* Dark "ink" theme: used when chosen, or when the system prefers dark and no
-   choice was saved. The two blocks must stay identical. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #121110;
-  --surface: #1a1917;
-  --surface-2: #23211e;
-  --surface-3: #2c2a26;
-  --ink: #ede7db;
-  --ink-muted: #b4ab9c;
-  --ink-faint: #7d766a;
-  --line: #2f2c28;
-  --line-strong: #46413a;
-  --verified: #3cc9b2;
-  --verified-ink: #8fe6d6;
-  --verified-soft: rgb(60 201 178 / 0.13);
-  --verified-hl: rgb(60 201 178 / 0.22);
-  --verified-hl-strong: rgb(60 201 178 / 0.4);
-  --thrown: #f0a23b;
-  --thrown-ink: #f7c77f;
-  --thrown-soft: rgb(240 162 59 / 0.13);
-  --thrown-stripe: rgb(240 162 59 / 0.09);
-  --absent: #968e80;
-  --absent-soft: #24221f;
+  --paper: #0a0b0d;
+  --surface: #101216;
+  --surface-2: #171a1f;
+  --surface-3: #20242b;
+  --ink: #eceff4;
+  --ink-muted: #9aa1ad;
+  --ink-faint: #626a77;
+  --line: #242830;
+  --line-strong: #4a515d;
+  --rule: #eceff4;
+  --verified: #7d93ff;
+  --verified-ink: #a6b4ff;
+  --verified-soft: rgb(125 147 255 / 0.12);
+  --verified-hl: rgb(125 147 255 / 0.25);
+  --verified-hl-strong: rgb(125 147 255 / 0.5);
+  --thrown: #ff9a5c;
+  --thrown-ink: #ffb88a;
+  --thrown-soft: rgb(255 154 92 / 0.1);
+  --thrown-stripe: rgb(255 154 92 / 0.14);
+  --absent: #8d95a2;
+  --absent-soft: #171a1f;
   --danger: #f2877c;
   --danger-soft: rgb(242 135 124 / 0.13);
-  --focus: #7aa7ff;
-  --primary: #ede7db;
-  --primary-ink: #121110;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 14px rgb(0 0 0 / 0.35);
-  --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.5);
+  --focus: #a6b4ff;
+  --primary: #eceff4;
+  --primary-ink: #0a0b0d;
+  --shadow-md: 0 1px 0 rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.5);
+  --shadow-lg: 0 1px 0 rgb(0 0 0 / 0.4), 0 18px 48px rgb(0 0 0 / 0.6);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --paper: #121110;
-    --surface: #1a1917;
-    --surface-2: #23211e;
-    --surface-3: #2c2a26;
-    --ink: #ede7db;
-    --ink-muted: #b4ab9c;
-    --ink-faint: #7d766a;
-    --line: #2f2c28;
-    --line-strong: #46413a;
-    --verified: #3cc9b2;
-    --verified-ink: #8fe6d6;
-    --verified-soft: rgb(60 201 178 / 0.13);
-    --verified-hl: rgb(60 201 178 / 0.22);
-    --verified-hl-strong: rgb(60 201 178 / 0.4);
-    --thrown: #f0a23b;
-    --thrown-ink: #f7c77f;
-    --thrown-soft: rgb(240 162 59 / 0.13);
-    --thrown-stripe: rgb(240 162 59 / 0.09);
-    --absent: #968e80;
-    --absent-soft: #24221f;
+    --paper: #0a0b0d;
+    --surface: #101216;
+    --surface-2: #171a1f;
+    --surface-3: #20242b;
+    --ink: #eceff4;
+    --ink-muted: #9aa1ad;
+    --ink-faint: #626a77;
+    --line: #242830;
+    --line-strong: #4a515d;
+    --rule: #eceff4;
+    --verified: #7d93ff;
+    --verified-ink: #a6b4ff;
+    --verified-soft: rgb(125 147 255 / 0.12);
+    --verified-hl: rgb(125 147 255 / 0.25);
+    --verified-hl-strong: rgb(125 147 255 / 0.5);
+    --thrown: #ff9a5c;
+    --thrown-ink: #ffb88a;
+    --thrown-soft: rgb(255 154 92 / 0.1);
+    --thrown-stripe: rgb(255 154 92 / 0.14);
+    --absent: #8d95a2;
+    --absent-soft: #171a1f;
     --danger: #f2877c;
     --danger-soft: rgb(242 135 124 / 0.13);
-    --focus: #7aa7ff;
-    --primary: #ede7db;
-    --primary-ink: #121110;
-    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-md: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 14px rgb(0 0 0 / 0.35);
-    --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.5);
+    --focus: #a6b4ff;
+    --primary: #eceff4;
+    --primary-ink: #0a0b0d;
+    --shadow-md: 0 1px 0 rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.5);
+    --shadow-lg: 0 1px 0 rgb(0 0 0 / 0.4), 0 18px 48px rgb(0 0 0 / 0.6);
   }
 }
 
@@ -144,14 +151,15 @@
   --color-primary: var(--primary);
   --color-primary-ink: var(--primary-ink);
 
-  --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
-  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-rule: var(--rule);
+  --font-serif: var(--font-archivo), ui-sans-serif, system-ui, sans-serif; /* display text: Archivo, set wide */
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-spline-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
+  --radius-sm: 1px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
 
   --shadow-sm: var(--shadow-sm);
   --shadow-md: var(--shadow-md);
@@ -180,6 +188,53 @@ body {
   background: var(--verified-hl-strong);
 }
 
+@layer components {
+/* Display type is Archivo set a little wide: it reads like instrument labelling. */
+.font-serif {
+  font-stretch: 112%;
+  letter-spacing: -0.012em;
+}
+
+/* Small mono caption, used for section labels, units and readouts. */
+.label {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+/* Registration marks: a small crosshair on each corner of a panel. */
+.reg { position: relative; }
+.reg::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  pointer-events: none;
+  z-index: 2;
+  --c: var(--ink-faint);
+  background:
+    linear-gradient(var(--c), var(--c)) 0 5px / 11px 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) 5px 0 / 1px 11px no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 5px / 11px 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) calc(100% - 5px) 0 / 1px 11px no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 calc(100% - 5px) / 11px 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) 5px 100% / 1px 11px no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% calc(100% - 5px) / 11px 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) calc(100% - 5px) 100% / 1px 11px no-repeat;
+}
+
+/* Thrown-out answers: diagonal hatching, so the state is a pattern, not only a color. */
+.hatch {
+  background-image: repeating-linear-gradient(135deg, transparent 0 7px, var(--thrown-stripe) 7px 8px);
+}
+
+/* Row density for the ledger. */
+[data-density="comfortable"] { --row-py: 0.8rem; }
+[data-density="compact"] { --row-py: 0.35rem; }
+}
+
 /* Motion: quick and purposeful. Everything collapses to (almost) no motion when
    the user asks for reduced motion. Components that need a static alternative
    check the media query themselves (see useReducedMotion). */
@@ -191,16 +246,16 @@ body {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
-@keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 var(--verified-hl-strong); }
-  100% { box-shadow: 0 0 0 10px transparent; }
+@keyframes hl-flash {
+  from { filter: saturate(2.4) brightness(0.88); }
+  to { filter: none; }
 }
 @keyframes shimmer {
   from { background-position: -200% 0; }
   to { background-position: 200% 0; }
 }
 .animate-fade-in { animation: fade-in 200ms var(--ease-out-quick) both; }
-.hl-pulse { animation: pulse-ring 900ms var(--ease-out-quick) 1; }
+.hl-flash { animation: hl-flash 900ms var(--ease-out-quick) 1; }
 .animate-rise-in { animation: rise-in 240ms var(--ease-out-quick) both; }
 
 @keyframes scan {

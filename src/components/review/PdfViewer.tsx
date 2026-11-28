@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/Button";
 import { cn } from "@/components/ui/cn";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useReducedMotion } from "@/components/ui/useReducedMotion";
-import { highlightCountByPage, highlightsOnPage, type HighlightSet } from "@/lib/highlights";
+import { highlightsOnPage, type HighlightSet } from "@/lib/highlights";
 import { pageTextFromItems, rangeToItems } from "@/lib/locate";
+import { markPositions, spreadMarkers } from "@/lib/minimap";
+import { Minimap } from "./Minimap";
 
 // The document viewer: every page of the PDF in one scrolling stack, with all
 // verified highlights drawn on it, a page thumbnail rail, and zoom.
@@ -21,7 +23,7 @@ import { pageTextFromItems, rangeToItems } from "@/lib/locate";
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.25;
-const THUMB_WIDTH = 76;
+const GUTTER = 34; // left margin beside each page, where the numbered markers sit
 
 // One parsed document per File, so switching answers does not re-parse.
 const documents = new WeakMap<File, Promise<PDFDocumentProxy>>();
@@ -90,9 +92,11 @@ function PageView({
   highlights,
   activeItemId,
   pulseItemId,
+  hoverItemId,
   labels,
   rootRef,
   onSelectItem,
+  onHoverItem,
   onBoxes,
   setEl,
 }: {
@@ -105,9 +109,11 @@ function PageView({
   highlights: PageHighlight[];
   activeItemId: string;
   pulseItemId: string | null;
+  hoverItemId: string | null;
   labels: Record<string, string>;
   rootRef: React.RefObject<HTMLElement | null>;
   onSelectItem: (itemId: string) => void;
+  onHoverItem: (itemId: string | null) => void;
   onBoxes: () => void;
   setEl: (page: number, el: HTMLDivElement | null) => void;
 }) {
@@ -202,135 +208,107 @@ function PageView({
     setBoxes(found);
   }, [info, highlights]);
 
-  const shown = info ? boxes : [];
+  const shown = useMemo(() => (info ? boxes : []), [info, boxes]);
   useEffect(() => {
     if (info && boxes.length > 0) onBoxes();
   }, [info, boxes, onBoxes]);
 
+  // One marker per question on this page, in the left margin. Markers that
+  // would sit on top of each other are nudged down so every number stays legible.
+  const markers = useMemo(() => {
+    const byItem = new Map<string, { itemId: string; number: number; top: number; bottom: number }>();
+    for (const b of shown) {
+      const m = byItem.get(b.itemId);
+      if (!m) byItem.set(b.itemId, { itemId: b.itemId, number: b.number, top: b.top, bottom: b.top + b.height });
+      else {
+        m.top = Math.min(m.top, b.top);
+        m.bottom = Math.max(m.bottom, b.top + b.height);
+      }
+    }
+    const list = [...byItem.values()].sort((a, b) => a.top - b.top);
+    const at = spreadMarkers(list.map((m) => m.top), 22);
+    return list.map((m, i) => ({ ...m, at: at[i] }));
+  }, [shown]);
+
+  const tintFor = (id: string) => (id === activeItemId ? "var(--hl-tint-strong)" : id === hoverItemId ? "var(--hl-tint-hover)" : "var(--hl-tint)");
+
   return (
-    <div
-      ref={(el) => {
-        pageRef.current = el;
-        setEl(pageNumber, el);
-      }}
-      data-page={pageNumber}
-      className="relative mx-auto mb-3 bg-sheet shadow-md"
-      style={{ width, height }}
-    >
-      <canvas ref={canvasRef} className={cn("absolute top-0 left-0 block", !near && "hidden")} />
-      <div ref={layerRef} className="pdf-text-layer" />
-      <div className="pointer-events-none absolute inset-0 z-[3]">
-        {shown.map((b) => {
-          const active = b.itemId === activeItemId;
-          return (
-            <div key={b.key}>
-              <div
-                data-hl-item={b.itemId}
-                onClick={() => onSelectItem(b.itemId)}
-                className={cn(
-                  "pointer-events-auto absolute cursor-pointer rounded-sm",
-                  active ? "bg-verified-hl-strong ring-2 ring-verified" : "bg-verified-hl hover:bg-verified-hl-strong",
-                  active && pulseItemId === b.itemId && "hl-pulse",
-                )}
-                style={{ left: b.left - 1, top: b.top - 1, width: b.width + 2, height: b.height + 2 }}
-                title={labels[b.itemId]}
-              />
-              {b.first && (
+    <div className="relative mx-auto mb-3" style={{ width: width + GUTTER, paddingLeft: GUTTER }}>
+      <div
+        ref={(el) => {
+          pageRef.current = el;
+          setEl(pageNumber, el);
+        }}
+        data-page={pageNumber}
+        className="relative isolate bg-sheet shadow-md"
+        style={{ width, height }}
+      >
+        {/* The tint sits behind the page's glyphs: the canvas below multiplies over it, so
+            white paper shows the tint and black text stays black. Nothing is drawn over text. */}
+        <div className="pointer-events-none absolute inset-0">
+          {shown.map((b) => (
+            <div
+              key={b.key}
+              className={cn("absolute", b.itemId === pulseItemId && "hl-flash")}
+              style={{ left: b.left - 1, top: b.top, width: b.width + 2, height: b.height, background: tintFor(b.itemId) }}
+            />
+          ))}
+        </div>
+        <canvas ref={canvasRef} className={cn("absolute top-0 left-0 block mix-blend-multiply", !near && "hidden")} />
+        <div ref={layerRef} className="pdf-text-layer" />
+        {/* Invisible hit areas, so a click or hover on a quote works without drawing on it. */}
+        <div className="pointer-events-none absolute inset-0 z-[3]">
+          {shown.map((b) => (
+            <div
+              key={b.key}
+              data-hl-item={b.itemId}
+              onClick={() => onSelectItem(b.itemId)}
+              onMouseEnter={() => onHoverItem(b.itemId)}
+              onMouseLeave={() => onHoverItem(null)}
+              className="pointer-events-auto absolute cursor-pointer"
+              style={{ left: b.left - 1, top: b.top, width: b.width + 2, height: b.height }}
+              title={labels[b.itemId]}
+            />
+          ))}
+        </div>
+        {!near && <div className="absolute inset-0 flex items-center justify-center text-xs text-ink-muted">Page {pageNumber}</div>}
+        {near && !info && !mismatch && <div className="absolute inset-0 z-[4] flex items-center justify-center text-xs text-ink-muted">Rendering page...</div>}
+        {mismatch && (
+          <p className="absolute inset-x-2 top-2 z-[4] bg-thrown-soft px-2 py-1 text-xs text-thrown-ink">
+            This page&apos;s PDF text doesn&apos;t match the extracted text, so it can&apos;t be highlighted here. Use the Extracted text tab.
+          </p>
+        )}
+      </div>
+      {/* The margin: a ruler line and a numbered square for each quote on this page. */}
+      <div className="absolute top-0 bottom-0 left-0" style={{ width: GUTTER }}>
+        {shown.length > 0 &&
+          markers.map((m) => {
+            const active = m.itemId === activeItemId;
+            const hot = m.itemId === hoverItemId;
+            return (
+              <div key={m.itemId}>
+                <span className={cn("absolute w-[3px]", active ? "bg-verified" : hot ? "bg-verified/70" : "bg-verified/35")} style={{ left: GUTTER - 3, top: m.top, height: Math.max(2, m.bottom - m.top) }} aria-hidden />
                 <button
                   type="button"
-                  onClick={() => onSelectItem(b.itemId)}
-                  aria-label={`Question ${b.number}: ${labels[b.itemId] ?? ""}`}
+                  onClick={() => onSelectItem(m.itemId)}
+                  onMouseEnter={() => onHoverItem(m.itemId)}
+                  onMouseLeave={() => onHoverItem(null)}
+                  aria-label={`Question ${m.number}: ${labels[m.itemId] ?? ""}`}
                   aria-current={active || undefined}
+                  data-marker={m.itemId}
                   className={cn(
-                    "pointer-events-auto absolute flex items-center justify-center rounded-full bg-verified font-semibold text-paper tabular-nums",
-                    active ? "h-5 min-w-5 px-1 text-[11px] ring-2 ring-paper" : "h-4 min-w-4 px-0.5 text-[10px]",
+                    "absolute flex h-[18px] min-w-[22px] items-center justify-center border px-1 font-mono text-[10px] leading-none font-medium tabular-nums",
+                    active ? "border-verified bg-verified text-paper" : hot ? "border-verified bg-verified-soft text-verified-ink" : "border-line-strong bg-surface text-ink-muted hover:border-verified hover:text-verified-ink",
                   )}
-                  style={{ left: b.left - 9, top: b.top - 10 }}
+                  style={{ left: GUTTER - 28, top: m.at }}
                 >
-                  {b.number}
+                  {m.number}
                 </button>
-              )}
-            </div>
-          );
-        })}
+              </div>
+            );
+          })}
       </div>
-      {!near && <div className="absolute inset-0 flex items-center justify-center text-xs text-ink-muted">Page {pageNumber}</div>}
-      {near && !info && !mismatch && <div className="absolute inset-0 z-[4] flex items-center justify-center text-xs text-ink-muted">Rendering page...</div>}
-      {mismatch && (
-        <p className="absolute inset-x-2 top-2 z-[4] rounded bg-thrown-soft px-2 py-1 text-xs text-thrown-ink">
-          This page&apos;s PDF text doesn&apos;t match the extracted text, so it can&apos;t be highlighted here. Use the Extracted text tab.
-        </p>
-      )}
     </div>
-  );
-}
-
-function Thumb({
-  pdf,
-  pageNumber,
-  aspect,
-  count,
-  current,
-  rootRef,
-  onClick,
-}: {
-  pdf: PDFDocumentProxy;
-  pageNumber: number;
-  aspect: number; // height / width
-  count: number;
-  current: boolean;
-  rootRef: React.RefObject<HTMLElement | null>;
-  onClick: () => void;
-}) {
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const near = useNear(btnRef, rootRef, 300);
-  const drawn = useRef(false);
-
-  useEffect(() => {
-    if (!near || drawn.current) return;
-    let cancelled = false;
-    let cleanup = () => {};
-    (async () => {
-      try {
-        const page = await pdf.getPage(pageNumber);
-        const canvas = canvasRef.current;
-        if (cancelled || !canvas) return;
-        const base = page.getViewport({ scale: 1 });
-        const viewport = page.getViewport({ scale: (THUMB_WIDTH * 2) / base.width });
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        const task = page.render({ canvas, viewport });
-        cleanup = () => task.cancel();
-        await task.promise;
-        drawn.current = true;
-      } catch {
-        // A thumbnail is decoration. If it fails the page number still works.
-      }
-    })();
-    return () => {
-      cancelled = true;
-      cleanup();
-    };
-  }, [near, pdf, pageNumber]);
-
-  return (
-    <button
-      ref={btnRef}
-      type="button"
-      onClick={onClick}
-      aria-label={`Go to page ${pageNumber}${count ? `, ${count} highlighted ${count === 1 ? "answer" : "answers"}` : ""}`}
-      aria-current={current ? "page" : undefined}
-      className="group flex flex-col items-center gap-1 rounded-md p-1 outline-offset-0 hover:bg-surface-2"
-    >
-      <span className={cn("relative block bg-sheet shadow-sm ring-1", current ? "ring-2 ring-verified" : "ring-line")} style={{ width: THUMB_WIDTH, height: THUMB_WIDTH * aspect }}>
-        <canvas ref={canvasRef} className="block h-full w-full" />
-        {count > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-verified px-1 text-[10px] font-semibold text-paper tabular-nums">{count}</span>
-        )}
-      </span>
-      <span className={cn("text-[11px] tabular-nums", current ? "font-medium text-ink" : "text-ink-muted")}>{pageNumber}</span>
-    </button>
   );
 }
 
@@ -343,7 +321,9 @@ export default function PdfViewer({
   labels,
   onSelectItem,
   onFail,
-  bare = false,
+  hoverItemId = null,
+  onHoverItem,
+  onViewItems,
 }: {
   file: File;
   pages: string[];
@@ -353,11 +333,12 @@ export default function PdfViewer({
   labels: Record<string, string>; // itemId to question text
   onSelectItem: (itemId: string) => void;
   onFail: (message: string) => void;
-  bare?: boolean; // no toolbar or thumbnail rail (design prototypes)
+  hoverItemId?: string | null; // a quote to show lightly, because its row is hovered
+  onHoverItem?: (itemId: string | null) => void;
+  onViewItems?: (itemIds: string[]) => void; // which answers have a quote on screen, as you scroll
 }) {
   const reduced = useReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
-  const railRef = useRef<HTMLDivElement>(null);
   const pageEls = useRef(new Map<number, HTMLDivElement>());
   const pending = useRef<string | null>(null);
   const pulseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -406,10 +387,38 @@ export default function PdfViewer({
     for (let p = 1; p <= pages.length; p++) m.set(p, highlightsOnPage(set, p, null));
     return m;
   }, [set, pages.length]);
-  const counts = useMemo(() => highlightCountByPage(set), [set]);
+  const marks = useMemo(() => markPositions(set, pages, sizes?.map(([, h]) => h)), [set, pages, sizes]);
+  const numbers = useMemo(() => Object.fromEntries(set.placed.map((h) => [h.itemId, h.number])), [set]);
+  const noHover = useCallback(() => {}, []);
+  const hover = onHoverItem ?? noHover;
 
-  const fitWidth = Math.max(160, boxWidth - 24);
+  const fitWidth = Math.max(160, boxWidth - 24 - GUTTER);
   const pageWidth = fitWidth * zoom;
+
+  // Which questions have a highlighted quote inside the visible area. Reported
+  // only when the set changes, and at most once per frame while scrolling.
+  const viewRaf = useRef(0);
+  const lastView = useRef("");
+  const reportView = useCallback(() => {
+    cancelAnimationFrame(viewRaf.current);
+    viewRaf.current = requestAnimationFrame(() => {
+      const root = scrollRef.current;
+      if (!root || !onViewItems) return;
+      const r = root.getBoundingClientRect();
+      const ids = new Set<string>();
+      for (const el of root.querySelectorAll<HTMLElement>("[data-hl-item]")) {
+        const b = el.getBoundingClientRect();
+        if (b.bottom > r.top && b.top < r.bottom) ids.add(el.dataset.hlItem!);
+      }
+      const list = [...ids].sort();
+      const key = list.join("|");
+      if (key !== lastView.current) {
+        lastView.current = key;
+        onViewItems(list);
+      }
+    });
+  }, [onViewItems]);
+  useEffect(() => () => cancelAnimationFrame(viewRaf.current), []);
 
   const topIn = (el: HTMLElement, root: HTMLElement) => el.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
 
@@ -430,8 +439,9 @@ export default function PdfViewer({
   const onBoxes = useCallback(
     () => {
       if (pending.current && reveal(pending.current)) pending.current = null;
+      reportView();
     },
-    [reveal],
+    [reveal, reportView],
   );
 
   // Scroll to the selected answer's first highlight. If its page is not drawn
@@ -452,13 +462,8 @@ export default function PdfViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealKey, sizes]);
 
-  const goToPage = (p: number) => {
-    const root = scrollRef.current;
-    const el = pageEls.current.get(p);
-    if (root && el) root.scrollTo({ top: Math.max(0, topIn(el, root) - 8), behavior: reduced ? "auto" : "smooth" });
-  };
-
   function onScroll() {
+    reportView();
     const root = scrollRef.current;
     if (!root) return;
     const line = root.scrollTop + root.clientHeight / 3;
@@ -474,8 +479,8 @@ export default function PdfViewer({
 
   if (!pdf || !sizes) {
     return (
-      <div className="flex h-full min-h-48 flex-col gap-3 rounded-md border border-line bg-surface-2 p-3" role="status">
-        <span className="text-sm text-ink-muted">Loading the PDF...</span>
+      <div className="flex h-full min-h-48 flex-col gap-3 border border-line bg-surface-2 p-3" role="status">
+        <span className="label">Loading the PDF...</span>
         <div className="flex min-h-0 flex-1 gap-3">
           <Skeleton className="hidden w-20 sm:block" />
           <Skeleton className="flex-1" />
@@ -485,16 +490,16 @@ export default function PdfViewer({
   }
 
   return (
-    <div className={cn("flex h-full min-h-0 flex-col bg-surface-2", !bare && "rounded-md border border-line")}>
-      <div className={cn("flex items-center gap-1 border-b border-line px-2 py-1 text-xs text-ink-muted", bare && "hidden")}>
-        <span className="tabular-nums">
-          Page {current} of {sizes.length}
+    <div className="flex h-full min-h-0 flex-col border border-line bg-surface-2">
+      <div className="flex items-center gap-1 border-b border-line bg-surface px-2 py-1 text-ink-muted">
+        <span className="label tabular-nums">
+          Page {current} / {sizes.length}
         </span>
         <span className="flex-1" />
         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setZoom((z) => Math.max(MIN_ZOOM, z - ZOOM_STEP))} disabled={zoom <= MIN_ZOOM} aria-label="Zoom out">
           <ZoomOut className="h-3.5 w-3.5" aria-hidden />
         </Button>
-        <span className="w-10 text-center tabular-nums" aria-live="polite">
+        <span className="label w-11 text-center tabular-nums" aria-live="polite">
           {Math.round(zoom * 100)}%
         </span>
         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setZoom((z) => Math.min(MAX_ZOOM, z + ZOOM_STEP))} disabled={zoom >= MAX_ZOOM} aria-label="Zoom in">
@@ -505,11 +510,6 @@ export default function PdfViewer({
         </Button>
       </div>
       <div className="flex min-h-0 flex-1">
-        <div ref={railRef} className={cn("hidden w-24 shrink-0 flex-col gap-1 overflow-y-auto border-r border-line py-2", !bare && "sm:flex")} aria-label="Page thumbnails">
-          {sizes.map(([w, h], i) => (
-            <Thumb key={i} pdf={pdf} pageNumber={i + 1} aspect={h / w} count={counts.get(i + 1) ?? 0} current={current === i + 1} rootRef={railRef} onClick={() => goToPage(i + 1)} />
-          ))}
-        </div>
         <div ref={scrollRef} data-pdf-scroll onScroll={onScroll} className="min-w-0 flex-1 overflow-auto p-3" tabIndex={0} aria-label="Document pages">
           <div className="w-max min-w-full">
             {sizes.map(([w, h], i) => (
@@ -524,15 +524,18 @@ export default function PdfViewer({
                 highlights={byPage.get(i + 1) ?? []}
                 activeItemId={selectedItemId}
                 pulseItemId={pulse}
+                hoverItemId={hoverItemId}
                 labels={labels}
                 rootRef={scrollRef}
                 onSelectItem={onSelectItem}
+                onHoverItem={hover}
                 onBoxes={onBoxes}
                 setEl={setEl}
               />
             ))}
           </div>
         </div>
+        <Minimap scrollRef={scrollRef} pageCount={sizes.length} marks={marks} selectedItemId={selectedItemId} hoverItemId={hoverItemId} labels={labels} numbers={numbers} onSelectItem={onSelectItem} onHoverItem={hover} />
       </div>
     </div>
   );
