@@ -200,6 +200,7 @@ body {
   to { background-position: 200% 0; }
 }
 .animate-fade-in { animation: fade-in 200ms var(--ease-out-quick) both; }
+.hl-pulse { animation: pulse-ring 900ms var(--ease-out-quick) 1; }
 .animate-rise-in { animation: rise-in 240ms var(--ease-out-quick) both; }
 
 @media (prefers-reduced-motion: reduce) {

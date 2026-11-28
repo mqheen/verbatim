@@ -1,45 +1,73 @@
 "use client";
 
-import { ArrowLeft, X } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { ArrowLeft, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Tabs } from "@/components/ui/Tabs";
 import { showExplanation, STATUS_LABELS } from "@/lib/display";
-import { locateQuote } from "@/lib/locate";
-import type { ChecklistItem, VerifiedAnswer } from "@/lib/types";
-import PdfPage from "./PdfPage";
+import { answerPosition, stepAnswer } from "@/lib/answer-nav";
+import { buildHighlights, highlightsOnPage } from "@/lib/highlights";
+import { isTypingTarget } from "@/lib/shortcuts";
+import type { ChecklistItem, DocumentReview } from "@/lib/types";
+import PdfViewer from "./PdfViewer";
 import { TextPage } from "./TextPage";
 
+// Extracted-text fallback for one answer. Keyed by the answer, so it starts on
+// the page of the answer's first quote each time the selection changes.
+function TextView({ pages, firstPage, ranges, loose }: { pages: string[]; firstPage: number; ranges: (page: number) => [number, number][]; loose: (page: number) => string[] }) {
+  const [page, setPage] = useState(firstPage);
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-2">
+      <label className="flex items-center gap-2 text-xs text-ink-muted">
+        <span>Page</span>
+        <select className="h-7 rounded border border-line-strong bg-surface px-1 text-ink" value={page} onChange={(e) => setPage(Number(e.target.value))}>
+          {pages.map((_, i) => (
+            <option key={i} value={i + 1}>
+              {i + 1}
+            </option>
+          ))}
+        </select>
+        <span>of {pages.length}</span>
+      </label>
+      <div className="min-h-0 flex-1 overflow-auto">
+        <TextPage text={pages[page - 1] ?? ""} ranges={ranges(page)} loose={loose(page)} />
+      </div>
+    </div>
+  );
+}
+
 export function DetailPanel({
-  question,
-  answer,
+  items,
+  review,
+  itemId,
   pages,
   file,
   fileName,
+  onSelect,
   onClose,
   layout = "pane",
 }: {
-  question: ChecklistItem;
-  answer: VerifiedAnswer;
+  items: ChecklistItem[];
+  review: DocumentReview;
+  itemId: string; // the selected question
   pages: string[];
   file?: File; // the original upload, for rendering; missing if the file list changed
   fileName: string;
+  onSelect: (itemId: string) => void;
   onClose: () => void;
   layout?: "pane" | "sheet"; // sheet: full screen on narrow screens, with a Back button
 }) {
-  const firstPage = answer.quotes[0]?.page;
-  const [page, setPage] = useState<number>(firstPage ?? 1);
+  const answer = review.answers.find((a) => a.itemId === itemId);
+  const question = items.find((i) => i.id === itemId);
   const [view, setView] = useState<"pdf" | "text">(file ? "pdf" : "text");
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [skipEmpty, setSkipEmpty] = useState(false);
+  const [nonce, setNonce] = useState(0); // bumped to scroll to the answer again
 
-  // Where each verified quote sits in the raw page text (null if it can't be
-  // placed). Display only: the quotes were already accepted by verify.ts.
-  const located = useMemo(() => answer.quotes.map((q) => locateQuote(pages, q.text)), [answer.quotes, pages]);
-  const rangesOnPage = useMemo(
-    () => located.flatMap((rs) => (rs ?? []).filter((r) => r.page === page).map((r) => ({ start: r.start, end: r.end }))),
-    [located, page],
-  );
-  const unplacedOnPage = answer.quotes.filter((q, i) => q.page === page && !located[i]).map((q) => q.text);
+  // Every verified quote in the document, placed on its pages. Display only:
+  // the quotes were already accepted by verify.ts.
+  const set = useMemo(() => buildHighlights(review, items, pages), [review, items, pages]);
+  const labels = useMemo(() => Object.fromEntries(items.map((i) => [i.id, i.question])), [items]);
 
   const onPdfFail = useCallback((message: string) => {
     setPdfError(message);
@@ -47,52 +75,142 @@ export function DetailPanel({
   }, []);
   const canRender = Boolean(file) && pdfError === null;
 
+  if (!answer || !question) return null;
+
+  const prev = stepAnswer(items, review.answers, itemId, -1, skipEmpty);
+  const next = stepAnswer(items, review.answers, itemId, 1, skipEmpty);
+  const pos = answerPosition(items, review.answers, itemId, skipEmpty);
+  const number = items.findIndex((i) => i.id === itemId) + 1;
+
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+    if ((e.target as HTMLElement).closest('[role="tablist"]')) return;
+    const to = e.key === "ArrowLeft" ? prev : e.key === "ArrowRight" ? next : null;
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    if (to) onSelect(to);
+  }
+
+  const firstPage = answer.quotes[0]?.page ?? 1;
+  const unplacedHere = (page: number) => set.unplaced.filter((u) => u.itemId === itemId && u.page === page).map((u) => u.text);
+
   return (
-    <div className="p-4 sm:p-5">
-      {layout === "sheet" && (
-        <Button variant="secondary" size="sm" className="mb-3" onClick={onClose}>
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Back to results
-        </Button>
-      )}
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="truncate text-xs text-ink-muted">{fileName}</p>
-          <h3 className="mt-0.5 font-serif text-lg leading-snug font-medium">{question.question}</h3>
-        </div>
-        {layout === "pane" && (
-          <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close viewer">
-            <X className="h-3.5 w-3.5" aria-hidden /> Close
+    <div
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      aria-label="Answer viewer. Left and right arrow keys step through answers."
+      className={`flex flex-col outline-none ${layout === "sheet" ? "h-dvh" : "h-full"}`}
+    >
+      <div className="shrink-0 space-y-2 border-b border-line p-4">
+        {layout === "sheet" && (
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Back to results
           </Button>
+        )}
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="truncate text-xs text-ink-muted">{fileName}</p>
+            <h3 className="mt-0.5 font-serif text-lg leading-snug font-medium">
+              <span className="mr-1.5 text-ink-muted tabular-nums">{number}.</span>
+              {question.question}
+            </h3>
+          </div>
+          {layout === "pane" && (
+            <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close viewer">
+              <X className="h-3.5 w-3.5" aria-hidden /> Close
+            </Button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" onClick={() => prev && onSelect(prev)} disabled={!prev}>
+            <ChevronLeft className="h-3.5 w-3.5" aria-hidden /> Previous
+          </Button>
+          <Button size="sm" onClick={() => next && onSelect(next)} disabled={!next}>
+            Next <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+          </Button>
+          <span className="text-xs text-ink-muted tabular-nums" aria-live="polite">
+            {pos.index ? `${pos.index} of ${pos.total}` : `${pos.total} answers`}
+          </span>
+          <label className="ml-auto flex items-center gap-1.5 text-xs text-ink-muted">
+            <input type="checkbox" checked={skipEmpty} onChange={(e) => setSkipEmpty(e.target.checked)} />
+            Skip &ldquo;{STATUS_LABELS.not_found}&rdquo;
+          </label>
+        </div>
+      </div>
+
+      <div className="max-h-[34%] shrink-0 space-y-2 overflow-y-auto border-b border-line px-4 py-3">
+        {answer.status === "found" && showExplanation(answer) && <p className="text-sm">{answer.explanation}</p>}
+        {answer.status === "not_found" && (
+          <p className="text-sm text-ink-muted">
+            {STATUS_LABELS.not_found}: the model did not find an answer in this document.
+            {showExplanation(answer) && <span className="mt-1 block">{answer.explanation}</span>}
+          </p>
+        )}
+        {answer.status === "unsupported" && (
+          <p className="text-sm text-thrown-ink">The model claimed an answer, but none of its quotes appear in the document, so the answer was thrown out.</p>
+        )}
+        {answer.quotes.length > 0 && (
+          <ul className="space-y-2">
+            {answer.quotes.map((q, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  onClick={() => setNonce((n) => n + 1)}
+                  className="w-full rounded-md border-l-4 border-verified bg-verified-soft px-3 py-2 text-left text-sm hover:bg-verified-hl"
+                >
+                  &ldquo;{q.text}&rdquo; <span className="text-xs text-ink-muted">(page {q.page})</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 
-      {answer.status === "found" && showExplanation(answer) && <p className="mt-3 text-sm">{answer.explanation}</p>}
-      {answer.status === "not_found" && (
-        <p className="mt-3 text-sm text-ink-muted">
-          {STATUS_LABELS.not_found}: the model did not find an answer in this document.
-          {showExplanation(answer) && <span className="mt-1 block">{answer.explanation}</span>}
-        </p>
-      )}
-      {answer.status === "unsupported" && (
-        <p className="mt-3 text-sm text-thrown-ink">The model claimed an answer, but none of its quotes appear in the document, so the answer was thrown out.</p>
-      )}
-
-      {answer.quotes.length > 0 && (
-        <ul className="mt-3 space-y-2">
-          {answer.quotes.map((q, i) => (
-            <li key={i}>
-              <button type="button" onClick={() => setPage(q.page)} className="w-full rounded-md border-l-4 border-verified bg-verified-soft px-3 py-2 text-left text-sm hover:bg-verified-hl">
-                &ldquo;{q.text}&rdquo; <span className="text-xs text-ink-muted">(page {q.page})</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="flex min-h-0 flex-1 flex-col gap-2 p-3 pb-2">
+        <Tabs
+          label="Document view"
+          size="sm"
+          value={view}
+          onChange={setView}
+          items={[
+            { value: "pdf", label: "PDF", disabled: !canRender },
+            { value: "text", label: "Extracted text" },
+          ]}
+        />
+        {pdfError && <p className="text-xs text-thrown-ink">The PDF could not be rendered ({pdfError}), so the extracted text is shown instead.</p>}
+        {!file && <p className="text-xs text-ink-muted">The original PDF is no longer selected, so only the extracted text is shown.</p>}
+        {set.unplaced.some((u) => u.itemId === itemId) && view === "pdf" && (
+          <p className="text-xs text-thrown-ink">A verified quote could not be placed on the rendered page. Use the Extracted text tab to see it.</p>
+        )}
+        <div className="min-h-64 flex-1">
+          {view === "pdf" && file && canRender ? (
+            <PdfViewer
+              key={fileName}
+              file={file}
+              pages={pages}
+              set={set}
+              selectedItemId={itemId}
+              revealKey={`${itemId}:${nonce}`}
+              labels={labels}
+              onSelectItem={onSelect}
+              onFail={onPdfFail}
+            />
+          ) : (
+            <TextView
+              key={itemId}
+              pages={pages}
+              firstPage={firstPage}
+              ranges={(page) => highlightsOnPage(set, page, itemId).filter((h) => h.active).map((h) => [h.start, h.end])}
+              loose={unplacedHere}
+            />
+          )}
+        </div>
+      </div>
 
       {answer.droppedQuotes.length > 0 && (
-        <div className="mt-3">
-          <p className="text-xs font-medium text-thrown-ink">Quotes removed because they are not in the document:</p>
-          <ul className="mt-1 space-y-1">
+        <div className="max-h-[22%] shrink-0 overflow-y-auto border-t border-line px-4 py-3">
+          <p className="text-xs font-medium text-thrown-ink">Thrown out. Searched the whole document. This text isn&apos;t in it.</p>
+          <ul className="mt-1.5 space-y-1">
             {answer.droppedQuotes.map((q, i) => (
               <li key={i} className="rounded-md bg-thrown-soft px-3 py-1.5 text-sm text-thrown-ink line-through decoration-thrown/60">
                 &ldquo;{q}&rdquo;
@@ -101,42 +219,6 @@ export function DetailPanel({
           </ul>
         </div>
       )}
-
-      <div className="mt-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-          <Tabs
-            label="Page view"
-            size="sm"
-            className="mr-2"
-            value={view}
-            onChange={setView}
-            items={[
-              { value: "pdf", label: "PDF page", disabled: !canRender },
-              { value: "text", label: "Extracted text" },
-            ]}
-          />
-          <label className="flex items-center gap-2">
-            <span>Page</span>
-            <select className="h-7 rounded border border-line-strong bg-surface px-1 text-ink" value={page} onChange={(e) => setPage(Number(e.target.value))}>
-              {pages.map((_, i) => (
-                <option key={i} value={i + 1}>
-                  {i + 1}
-                </option>
-              ))}
-            </select>
-            <span>of {pages.length}</span>
-          </label>
-        </div>
-        {pdfError && <p className="mt-2 text-xs text-thrown-ink">The PDF page could not be rendered ({pdfError}), so the extracted text is shown instead.</p>}
-        {!file && <p className="mt-2 text-xs text-ink-muted">The original PDF is no longer selected, so only the extracted text is shown.</p>}
-        <div className="mt-2">
-          {view === "pdf" && file && canRender ? (
-            <PdfPage key={page} file={file} pageNumber={page} pageText={pages[page - 1] ?? ""} ranges={rangesOnPage} onFail={onPdfFail} />
-          ) : (
-            <TextPage text={pages[page - 1] ?? ""} ranges={rangesOnPage.map((r) => [r.start, r.end])} loose={unplacedOnPage} />
-          )}
-        </div>
-      </div>
     </div>
   );
 }

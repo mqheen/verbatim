@@ -39,6 +39,30 @@ const scenarios = {
     await page.locator("[data-cell-status=found]").first().click();
     await page.waitForTimeout(2500);
   },
+  async viewer(page) {
+    await scenarios.detail(page);
+    await page.locator("[data-hl-item]").first().waitFor({ timeout: 15000 });
+  },
+  async "viewer-next"(page) {
+    await scenarios.viewer(page);
+    await page.getByRole("button", { name: /^Next/ }).click();
+    await page.waitForTimeout(300);
+    await page.getByRole("button", { name: /^Next/ }).click();
+    await page.waitForTimeout(2000);
+  },
+  async "viewer-click"(page) {
+    await scenarios.viewer(page);
+    const marker = page.locator("button[aria-label^='Question']").last();
+    await marker.scrollIntoViewIfNeeded();
+    await marker.click();
+    await page.waitForTimeout(2000);
+  },
+  async "viewer-zoom"(page) {
+    await scenarios.viewer(page);
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await page.waitForTimeout(2000);
+  },
 };
 
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(scenarios);

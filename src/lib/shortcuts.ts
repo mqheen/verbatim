@@ -12,6 +12,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: ["←", "↑", "→", "↓"], action: "Move between answers in the results" },
   { keys: ["Home", "End"], action: "First or last answer in a row" },
   { keys: ["Enter"], action: "Open the selected answer" },
+  { keys: ["←", "→"], action: "Previous or next answer, while the viewer has focus" },
 ];
 
 // True when a key press happened while typing, so global shortcuts should not fire.

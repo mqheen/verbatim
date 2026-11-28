@@ -40,17 +40,17 @@ export default function ReviewApp() {
   const view = { ...session, setSelected: select };
 
   const sel = selected ? results[selected.file] : undefined;
-  const selAnswer = sel?.state === "done" ? sel.review.answers.find((a) => a.itemId === selected!.itemId) : undefined;
-  const selItem = selected ? items.find((i) => i.id === selected.itemId) : undefined;
   const viewer =
-    selected && sel?.state === "done" && selAnswer && selItem ? (
+    selected && sel?.state === "done" ? (
       <DetailPanel
-        key={`${selected.file}:${selected.itemId}`}
-        question={selItem}
-        answer={selAnswer}
+        key={selected.file}
+        items={items}
+        review={sel.review}
+        itemId={selected.itemId}
         pages={sel.pages}
         file={files.find((f) => f.name === selected.file)}
         fileName={selected.file}
+        onSelect={(itemId) => select({ file: selected.file, itemId })}
         onClose={() => select(null)}
         layout={wide ? "pane" : "sheet"}
       />

@@ -123,3 +123,14 @@ Screenshots: working shots go to `docs/screenshots/work/` (gitignored). A few fi
 - **Keyboard:** roving tabindex. Arrow keys move between cells, Home and End go to the ends of a row, Enter opens. Empty and filtered-out cells are skipped (`src/lib/grid-nav.ts`, tested). I checked this in a real browser: arrows, End, Enter opens the viewer, Esc closes it, `/` focuses search, and `?` opens the shortcuts dialog.
 - **Narrow screens:** a stacked list (one card per document, questions down the card) replaces the wide table. The matrix toggle works there too.
 - **New pure logic with tests:** `summary.ts` (counts, filters, search, visible columns) and `grid-nav.ts`.
+
+### Phase 5: Document viewer (done)
+
+- **Viewer** (`review/PdfViewer.tsx`, replaces `PdfPage.tsx`): every page in one scrolling stack, drawn only when near the view. A thumbnail rail (hidden under 640px) shows a count badge on pages that have highlights. Zoom 50% to 300% and Fit.
+- **Highlights:** all verified quotes in the document are drawn, each with a numbered marker matching its question. The selected question is stronger (ring). Only `found` answers produce highlights (`src/lib/highlights.ts`, tested), so a thrown-out answer never gets one.
+- **Two-way linking:** clicking a highlight or marker selects that answer in the table and viewer. Selecting scrolls to the first highlight and pulses it once (no pulse under reduced motion).
+- **Stepping:** Previous / Next buttons, "n of m", and a "Skip Not in document" checkbox (`src/lib/answer-nav.ts`, tested). Left and right arrow keys work while focus is inside the viewer.
+- **Thrown-out quotes** are listed under the viewer, crossed out, with "Searched the whole document. This text isn't in it." The Extracted text tab is the fallback.
+- **Quote location is unchanged:** `locate.ts` and `verify.ts` were not touched.
+- **Looked at:** open, Next twice, click a marker, and zoom, at 1440 and 390 in light and dark.
+- **Check:** the arrow keys do not move focus into the viewer on open (so the table's own arrow keys keep working). Click the viewer first. Also, markers sit over the first word of a quote and can cover a little text.

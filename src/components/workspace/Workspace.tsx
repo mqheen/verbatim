@@ -108,7 +108,7 @@ export function Workspace({
       </section>
 
       {viewerOpen && (
-        <aside aria-label="Document viewer" className="w-[min(46vw,680px)] animate-fade-in overflow-y-auto border-l border-line bg-paper">
+        <aside aria-label="Document viewer" className="w-[min(46vw,680px)] animate-fade-in overflow-hidden border-l border-line bg-paper">
           {viewer}
         </aside>
       )}
