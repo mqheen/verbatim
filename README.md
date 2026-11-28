@@ -11,16 +11,28 @@ Works for any kind of document. It ships with checklists for contracts, privacy 
 ## What you can do
 
 - **Review in one click.** "Try a contract" or "Try a privacy policy" runs a real review of a sample and shows the results.
-- **See why every answer is trusted.** Click an answer to see its quote highlighted in the PDF, with all the other verified quotes numbered by question. Step through with Previous and Next.
-- **Watch the quote check.** "Replay the quote check" shows a small spider walk to where each quote was found, and search the whole document for each quote that wasn't there. It plays back the real result, not a script.
+- **Read the ledger.** One row per question. A verified row leads with the quote and a readout of what the check did (`Exact match · 32 words · p.1 · lines 8-10 · normalized: line break`). "Not in document" is one quiet line. A thrown-out answer is hatched and never shows the model's explanation.
+- **Filter with the counts.** The three big numbers (verified, not in document, thrown out) are the filters, with a bar showing the split.
+- **See the quote on the page.** Highlights sit behind the text, so nothing is ever drawn over a word. A numbered marker in the page margin, a minimap with a tick per quote (click, drag, or use the arrow keys), hover a row to light its quote, and a loupe to magnify.
+- **Add notes beside the document.** Side notes puts each verified answer in the margin next to its quote.
+- **Ask one more question.** Add a question after a run and only that question is asked, of every document, and merged into the results.
+- **Compare documents.** Two to four side by side, with the words that differ underlined. It says whether the text differs, never which is better.
+- **Cite a quote.** One click copies `Services Agreement.pdf, p. 2: "..."`.
+- **Work from the keyboard.** Ctrl+K opens a command palette that can do everything. `j` and `k` step through answers, `1` `2` `3` filter, `a` asks, `c` copies a citation.
+- **Pick up where you left off.** The last run is kept in your browser (and only there), with a Clear session button.
+- **Watch the quote check.** "Replay the quote check" walks to where each quote was found, with a timeline you can step and scrub. It plays back the real result, not a script.
 - **Use your own checklist.** Start from a template, edit, reorder, add guidance, save it on your device, import or export it as JSON, or share it as a link.
-- **Run a batch.** Drop several PDFs, two are reviewed at a time, with cancel and retry per document, and a cost breakdown.
+- **Run a batch.** Drop several PDFs, two are reviewed at a time, with cancel and retry per document, real time per stage, and a cost breakdown.
 - **Take the results with you.** CSV, JSON, or a printable report.
 - **Check the numbers.** The [`/eval`](src/app/eval/page.tsx) page shows results against labeled contracts, or says honestly that none have been run.
 
-| The quote check, replayed | On a phone |
+| The command palette | Compare two documents |
 | --- | --- |
-| ![The replay: a spider at the line where a quote was found](docs/screenshots/replay-readme-1440-dark.png) | ![The results as a stacked list on a narrow screen](docs/screenshots/results-readme-390-light.png) |
+| ![The command palette filtering to the answers about renewal](docs/screenshots/palette-readme-1440-light.png) | ![Two documents side by side, quotes lined up](docs/screenshots/compare-readme-1440-light.png) |
+
+| The quote check, with its timeline | On a phone |
+| --- | --- |
+| ![The replay with a scrubbable timeline](docs/screenshots/replay-readme-1440-dark.png) | ![The ledger on a narrow screen](docs/screenshots/results-readme-390-light.png) |
 
 The in-app explainer is at `/how-it-works`, and [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md) has the architecture and the decisions behind it.
 
@@ -36,7 +48,7 @@ The in-app explainer is at `/how-it-works`, and [`docs/HOW_IT_WORKS.md`](docs/HO
 1. No verified quote, no answer.
 2. "Not found" is a valid answer, and the model is told guessing is worse.
 3. The model's own page numbers are ignored. Pages come from where the code found the quote.
-4. Read-only. Nothing is stored. Documents are sent to the Claude API for the review and not saved by the app.
+4. Nothing is stored on a server. Documents are sent to the Claude API for the review and not saved by the app. The last run is kept in your own browser (IndexedDB) so a reload does not lose it, and you can clear it.
 
 ## Evaluation
 
@@ -68,7 +80,8 @@ To try the interface without an API key, set `VERBATIM_MOCK=1` in `.env.local`. 
 
 ```bash
 npm test           # unit tests, no API key needed
-npm run test:e2e   # browser smoke tests in mock mode (starts and stops its own server)
+npm run test:e2e   # browser tests in mock mode (starts and stops its own server)
+scripts/e2e-copy.sh  # the same, from a throwaway copy, if a dev server is already running here
 npm run lint && npm run typecheck
 ```
 

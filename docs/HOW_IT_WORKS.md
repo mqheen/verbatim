@@ -29,6 +29,11 @@ PDF --unpdf--> text per page --+--> Claude (structured output) --> answers + quo
 | `src/lib/stages.ts`, `review-client.ts` | The real review stages, streamed from the server as one JSON event per line |
 | `src/lib/highlights.ts`, `locate.ts` | Where each verified quote sits on its page, for highlighting only |
 | `src/lib/replay.ts` | Turns a real review into the replay's steps and frames |
+| `src/lib/readout.ts` | The one-line readout under a verified quote: words, pages, lines, which formatting differences were ignored |
+| `src/lib/minimap.ts`, `margin-notes.ts` | Minimap and margin-marker math, and collision-free placement of side notes |
+| `src/lib/fuzzy.ts` | Matching for the command palette |
+| `src/lib/ask-more.ts`, `compare.ts`, `session-store.ts`, `idb.ts` | Asking one more question, comparing documents, and the saved session |
+| `src/lib/stage-timings.ts`, `replay-timeline.ts`, `loupe.ts` | Per-stage times, the replay timeline, and the loupe's source rectangle |
 | `src/lib/queue.ts` | Which documents to start next (at most two at a time) |
 | `src/lib/checklist-io.ts` | One definition of a valid checklist, for the server, import, share links and saved lists |
 | `src/lib/report.ts` | JSON and printable report data, never including a thrown-out answer's explanation |
@@ -75,6 +80,34 @@ PDF --unpdf--> text per page --+--> Claude (structured output) --> answers + quo
 
 **Demo mode** (`VERBATIM_DEMO=1`). The server refuses uploads and accepts only the name of a sample from a fixed list. Reviews are counted per IP (sliding window) and per day, in memory. A refused request uses nothing up. The limits and their weaknesses on serverless hosting are written in `ratelimit.ts`. `/api/config` is read per request so the build does not bake in the build machine's mode.
 
+## Design decisions
+
+**Direction: an instrument.** The app should look like a precise measuring tool, because its job is measurement: did this quote appear in this document? That means flat paper, hairline rules, one sharp blue used only for "verified", and orange used only for "thrown out", so colour carries meaning and never decoration. Squared corners (1 to 4px radius), no soft shadows except on floating panels, numbered section labels, and small registration marks on panels. I tried three directions as working prototypes first (an evidence board, an instrument, and margin notes) and picked this one because it made the check itself the hero; the screenshots are in `docs/screenshots/lab/`.
+
+**Fonts.** Archivo, a variable-width grotesque, set a little wide for headings and tight for the wordmark, so it reads as equipment labelling and not as a startup. Spline Sans Mono for labels, numbers and readouts, because its figures are properly tabular and the readouts line up. Both are free and self-hosted by `next/font`. I avoided the usual serif-on-cream look and the common "AI app" sans fonts.
+
+**Highlights go behind the text.** The old approach drew boxes and rings over the page, which hid words. Now the page canvas is drawn with `mix-blend-mode: multiply` over a tint layer inside an isolated stacking context: white paper shows the tint, black glyphs stay black. Tints are 10% (quotes), 17% (hovered row), 24% (selected), all one blue, on a page that is white in both themes, so the contrast of near-black text on the strongest tint is about 11:1 in light and dark. A selected quote also gets a numbered marker and a rule in the page's left gutter, outside the page, so a marker can never cover text whatever the PDF's margins are.
+
+**The readout only says what the code knows.** `buildReadout` takes the raw quote and the span `locateQuote` already finds. A verified quote is by definition an exact match of the normalized text, so it says "Exact match", then the word count, the pages, the extracted-text lines, and which formatting differences were present in the raw text (curly apostrophes, a hyphenated line break, extra spaces, capitalization). It never claims a similarity score or a confidence, because `verify.ts` has none. `verify.ts` is untouched.
+
+**Honest counts and times.** The three counts are real counts; the bar is the same split. Time per stage is measured in the browser when each stage event arrives (so it includes the network), and a stage that never reported shows "n/a". In mock mode the cost reads "none".
+
+**The minimap.** `markPositions` gives each verified quote a position along the whole document (its share of its page's text, which is an estimate), `viewWindow` maps the visible area to the strip, and dragging the window or clicking the strip is `scrollTopAfterDrag` and `scrollTopForCenter`. Only quotes with a place in the document get a tick. It is a real `role="slider"` with arrow, Home and End keys.
+
+**How margin notes avoid each other.** `placeNotes` sorts the notes by the y position of their quote, then sweeps down pushing each below the one before it, then sweeps back up if the stack runs past the bottom. Order is kept and nothing overlaps, and each note moves as little as it can. It is a pure function with tests. The notes are re-measured on scroll, resize and when pages finish drawing, at most once per frame.
+
+**The command palette.** Every action is a command with a label and a group. `fuzzyScore` requires every typed word to match, scoring a plain substring best (better at the start of a word) and scattered letters worst, so "non comp" finds "non-compete". It is a native `<dialog>` (focus trap and Esc for free) with the combobox and listbox roles.
+
+**Ask one more question** sends the same `/api/review` request with a shorter checklist (only the questions that document has no answer for) and merges the result with `mergeReview`, which adds tokens, cost and time. The server path, the prompt and the quote check are the same as for a full review, and an e2e test checks the request body contains only the new question.
+
+**Compare** reports whether extracted text differs and which words are not in the other quotes (`compareRow`). It never says one answer is better or correct.
+
+**Session restore** keeps the last run in IndexedDB, in this browser only. The PDFs are kept only if they all fit in 12 MB, so a saved session is never half viewable. What comes back is validated (`parseSession`) and anything unexpected reads as no session. Every storage call is wrapped, so a blocked or full store never breaks the page.
+
+**Performance.** Animations use transforms and opacity or `requestAnimationFrame`, never layout. The minimap, notes and in-view tracking each do their work at most once per frame and only update React state when the result changed. Pages draw only when near the viewport, and a page drops its measured highlight boxes the moment it redraws so a stale tint is never shown. The loupe copies pixels from the existing canvas and creates nothing per move.
+
+**Accessibility.** Everything is reachable by keyboard, and the shortcuts dialog lists every shortcut. States differ by icon and pattern as well as colour (hatching for thrown out, a dashed circle for not in document). Focus rings are drawn inward inside tight groups so nothing clips them. The count-up, the scan lights, the note transitions and the highlight flash are all off under reduced motion, and the replay becomes a plain list. Both themes were checked for contrast.
+
 ## The evaluation
 
 **Dataset.** CUAD's test split: contracts labeled by lawyers for 41 clause types. The contracts checklist maps 12 of its questions to CUAD categories.
@@ -98,6 +131,9 @@ PDF --unpdf--> text per page --+--> Claude (structured output) --> answers + quo
 - How do you test the UI without paying for the API? (A mock model with a built-in invented quote, and Playwright smoke tests against it.)
 
 - What happens when the model invents a quote? (The tests show it.)
+- Why are the highlights behind the text? (So nothing ever hides a word: the canvas is multiplied over a tint layer. A numbered marker in the page margin carries the identity of the quote.)
+- What does the readout under a quote claim? (Only what the code knows: it matched exactly after normalizing, how many words, which pages and extracted lines, and which formatting differences were ignored. No score, because the check has no score.)
+- How do margin notes avoid overlapping? (`placeNotes`: sort by position, sweep down, then back up at the edge. Pure and tested.)
 - Why not fuzzy matching? (Fuzzy matching lets changed numbers through. Normalization fixes formatting only.)
 - What are the failure modes? (Scanned PDFs, quotes that cross a table cell, a correct answer paraphrased so it gets thrown out.)
 - How much does a review cost? (The app shows tokens and cost for every run. The eval reports cost per contract.)

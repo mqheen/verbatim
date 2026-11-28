@@ -324,3 +324,77 @@ New tests: `features.test.ts` (ask-more merge, compare rows, citation, session b
 - **Sweep:** home, results, viewer, compare, palette, replay, Eval and 404 at 1440, 1024, 768 and 390, light and dark, and the results at 1440 and 390 with reduced motion (numbers are static, nothing animates). Fixed from looking: the header was too crowded at 768 (the Commands button now shows from 1024 up and the Help menu has the same item), a literal `{...}` in the Eval summary text (a template string bug), the 404 panel not filling its width.
 - **Bug found and fixed:** after the viewer resized, the PDF tint could be drawn at the old size for a moment, one line off. A page now drops its measured highlight boxes the moment it starts drawing again, so a stale tint is never shown in the wrong place.
 - **Known soft spots:** at 1024 the ledger is narrow while the viewer is open, so quotes wrap a lot (it works, it is just tall). The loupe is soft on a non-retina screen.
+
+## Phase 5: Docs (done)
+
+README feature list and five new screenshots (the ledger with the viewer, the palette, compare, the replay with its timeline, and the phone layout). `docs/HOW_IT_WORKS.md` has a new "Design decisions" section (direction, fonts, highlights behind the text, the readout, minimap, margin-note placement, palette, ask-more, compare, session restore, performance, accessibility) and three new interview questions.
+
+---
+
+# Design v2: final summary
+
+## What is done
+
+| Phase | Status |
+| --- | --- |
+| 0 Three prototypes | Done. You chose B, Instrument. A, C and `roughjs` were removed. |
+| 1 Apply the direction | Done: tokens, fonts, wordmark, ledger with readouts, counts as filters, highlights behind the text, margin markers, minimap, stage readout, new first screen with a live quote check, How it works and Eval restyled, lab routes deleted. |
+| 2 Signature interactions | Done: minimap, command palette, side notes, loupe, replay timeline. No connector lines, as you asked. |
+| 3 Features | Done: ask one more question, compare, copy as citation, session restore, keyboard-first flow. |
+| 4 Polish | Done: states, focus rings, microcopy, 1440 / 1024 / 768 / 390 in both themes and reduced motion. |
+| 5 Docs | Done. |
+
+Your fixes from the Phase 0 review: highlights are behind the text and never reduce readability (contrast about 11:1 on the strongest tint); markers are in a left gutter beside the page; the state column never wraps.
+
+## What is skipped or partial
+
+- **Minimap ticks are not colored by answer state.** Only verified quotes have a place in the document, so only they get ticks. "Not in document" and thrown-out answers have no position to show.
+- **Side notes** are in the wide viewer only (1024px and up) and in the PDF tab. They follow the quotes on screen, not the whole document at once.
+- **Loupe:** mouse and pen only (a finger drag scrolls the page), and soft on a non-retina screen.
+- **The ledger shows one document at a time** (switch with the documents list). Table, Matrix and Compare show several. Compare shows each document's first verified quote per question.
+- **Command palette on a phone:** no keyboard shortcut, and the header button is hidden under 1024px. The Help menu has a Commands item.
+- **Session restore is off in demo mode.** PDFs over 12 MB in total are not kept, and the app says so.
+- **Results are still keyed by file name.** No real eval has been run, so `/eval` still shows its empty state. Nothing is deployed.
+- **At 1024px** the ledger is narrow while the viewer is open, so quotes wrap a lot.
+
+## Rules I kept to
+
+`src/lib/verify.ts` and `eval/cuad.ts` are unchanged (the readout, compare, minimap and notes only read from them). No real Claude calls: every server and test used mock mode with an empty key. No em dashes, no co-author lines, storage wrapped in try/catch, reduced motion supported. All tests are kept and passing.
+
+## New dependencies
+
+None. `roughjs` was added for the margin-notes prototype and removed with it. `lucide-react` and `@playwright/test` were already there. The fonts are now Archivo and Spline Sans Mono through `next/font`. New helper: `scripts/e2e-copy.sh` runs the e2e suite from a throwaway copy of the project, because Next.js allows only one dev server per folder and one was already running.
+
+## Bugs found and fixed while building
+
+- The PDF reloaded on every re-render in my prototype because an inline `onFail` function changed each time.
+- A stale highlight tint could show one line off for a moment after the viewer resized. A page now drops its measurements as soon as it redraws.
+- A literal `{...}` appeared in the Eval summary text (a template string slip).
+- The cancel e2e test was a race with a 200 ms mock delay. The delay is now 1.5 s.
+- The ledger `Replay` button was missing after the new view replaced the table header, so it moved into the readout strip.
+- Header too crowded at 768px, 404 panel not filling its width, a layout bug where `flex-1` overrode a fixed height.
+
+## What to click through
+
+Run `npm run dev` with `VERBATIM_MOCK=1` in `.env.local`.
+
+1. **First screen:** the statement on the left, the live quote check on the right. Pick the four example quotes, then type your own. "One number changed" is thrown out, "Different capitals" is verified and the readout says `normalized: capitalization`.
+2. **Try a contract:** the viewer opens by itself. Read a verified row: the quote, then the readout. Look at a "Not in doc" row (one line) and the thrown-out row (hatched, with a reason and no explanation).
+3. **The counts:** press VERIFIED, NOT IN DOC and THROWN OUT, and press again to clear. Turn on reduced motion in your OS and reload: the numbers do not count up.
+4. **In the PDF:** the tint is behind the text. The numbered marker is in the left margin. Hover a row and watch the quote tint and the minimap tick light up. Scroll and see the small blue square on rows whose quote is on screen. Drag the minimap window.
+5. **Ctrl+K** (Cmd+K on a Mac): type "non comp", Enter. Try "only thrown", "dark theme", "replay".
+6. **Side notes** (button above the PDF), **Loupe** (button, or hold Z over the page).
+7. **Replay the quote check:** play it, then use the step buttons and drag the timeline.
+8. **Ask another:** type a question, press Enter. Only that question runs. Then edit the checklist, and use the button that asks the unanswered questions.
+9. **Compare:** drop two PDFs (the same sample twice with different names works), run, open Compare. With two different documents, look for the underlined words.
+10. **Cite:** "Copy citation" under a quote, and press `c`. Paste somewhere.
+11. **Reload the page:** your session comes back. Then "Clear session".
+12. **Keyboard only:** `j` and `k`, `1` `2` `3`, `a`, `c`, `?`.
+13. **Light and dark, and a narrow window**, plus `/how-it-works`, `/eval` and a wrong address for the 404 page.
+
+## Decisions for you
+
+- **Run the real eval?** Still the single most useful thing for the recruiter audience (`npm run eval -- --limit 10`, costs money).
+- **Show answer states on the minimap?** I could add a second, thin track for "not in document" and thrown-out answers (no position, just a count by page), if you want more on the strip. I left it out because it would be decoration.
+- **Key results by file id** if same-named files from different folders matter.
+- **A real device check** of the loupe and the phone layout is worth five minutes.
