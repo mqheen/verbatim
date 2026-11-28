@@ -6,7 +6,7 @@ import { formatCost, runStatusText, type RunSummary, type UsageRow } from "@/lib
 
 // Run status and cost so far, for the sticky header. The cost opens a small
 // breakdown by document. Only finished documents have real numbers.
-export function HeaderStatus({ summary, mock, breakdown }: { summary: RunSummary; mock: boolean; breakdown: UsageRow[] }) {
+export function HeaderStatus({ summary, mock, breakdown, detailed = false }: { summary: RunSummary; mock: boolean; breakdown: UsageRow[]; detailed?: boolean }) {
   if (summary.total === 0) return null;
   const busy = summary.running + summary.waiting > 0;
   const costLabel = mock ? "Mock run, no API cost" : `${formatCost(summary.costUsd)} so far · ${summary.tokens.toLocaleString()} tokens`;
@@ -17,7 +17,8 @@ export function HeaderStatus({ summary, mock, breakdown }: { summary: RunSummary
         <span className="truncate font-medium text-ink">{runStatusText(summary)}</span>
       </span>
       <span className="hidden h-3 w-px bg-line-strong sm:block" aria-hidden />
-      <div className="hidden sm:block">
+      {!detailed && <span className="hidden truncate sm:block">{costLabel}</span>}
+      <div className={detailed ? "hidden sm:block" : "hidden"}>
         <Popover label={costLabel} align="left" buttonProps={{ variant: "ghost", size: "sm", className: "h-7 px-2 text-xs tabular-nums", "aria-label": `${costLabel}. Show breakdown by document.` }} panelClassName="w-[min(90vw,30rem)] p-3">
           {() => (
             <div className="text-xs">

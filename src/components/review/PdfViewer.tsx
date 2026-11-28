@@ -1,6 +1,6 @@
 "use client";
 
-import { Maximize2, Search, ZoomIn, ZoomOut } from "lucide-react";
+import { Maximize2, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "unpdf/pdfjs";
 import { Button } from "@/components/ui/Button";
@@ -331,6 +331,9 @@ export default function PdfViewer({
   onHoverItem,
   onViewItems,
   notes = false,
+  minimap = false,
+  zoomControls = false,
+  loupe = false,
 }: {
   file: File;
   pages: string[];
@@ -344,6 +347,9 @@ export default function PdfViewer({
   onHoverItem?: (itemId: string | null) => void;
   onViewItems?: (itemIds: string[]) => void; // which answers have a quote on screen, as you scroll
   notes?: boolean; // show each verified answer as a note in the margin
+  minimap?: boolean; // the page map beside the document
+  zoomControls?: boolean; // zoom buttons in the toolbar
+  loupe?: boolean; // the magnifier (holding Z also works)
 }) {
   const reduced = useReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -356,7 +362,6 @@ export default function PdfViewer({
   const [boxWidth, setBoxWidth] = useState(0);
   const [current, setCurrent] = useState(1);
   const [pulse, setPulse] = useState<string | null>(null);
-  const [loupeToggle, setLoupeToggle] = useState(false);
   const [zHeld, setZHeld] = useState(false); // hold Z for the loupe
 
   useEffect(() => {
@@ -511,12 +516,11 @@ export default function PdfViewer({
     >
       <div className="flex items-center gap-1 border-b border-line bg-surface px-2 py-1 text-ink-muted">
         <span className="label tabular-nums">
-          Page {current} / {sizes.length}
+          Page {current} of {sizes.length}
         </span>
         <span className="flex-1" />
-        <Button variant="ghost" size="sm" className={cn("hidden h-7 px-2 sm:inline-flex", loupeToggle && "bg-ink text-paper hover:bg-ink hover:text-paper")} onClick={() => setLoupeToggle((v) => !v)} aria-pressed={loupeToggle} aria-label="Loupe. Magnify under the mouse pointer. You can also hold Z." title="Magnify under the mouse pointer. Hold Z for a quick look.">
-          <Search className="h-3.5 w-3.5" aria-hidden /> Loupe
-        </Button>
+        {zoomControls && (
+          <>
         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setZoom((z) => Math.max(MIN_ZOOM, z - ZOOM_STEP))} disabled={zoom <= MIN_ZOOM} aria-label="Zoom out">
           <ZoomOut className="h-3.5 w-3.5" aria-hidden />
         </Button>
@@ -529,6 +533,8 @@ export default function PdfViewer({
         <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => setZoom(1)} disabled={zoom === 1} aria-label="Fit to width">
           <Maximize2 className="h-3.5 w-3.5" aria-hidden /> Fit
         </Button>
+          </>
+        )}
       </div>
       <div className="flex min-h-0 flex-1">
         <div ref={scrollRef} data-pdf-scroll onScroll={onScroll} className="min-w-0 flex-1 overflow-auto p-3" tabIndex={0} aria-label="Document pages">
@@ -557,9 +563,9 @@ export default function PdfViewer({
           </div>
         </div>
         {notes && <SideNotes scrollRef={scrollRef} labels={labels} numbers={numbers} pageOf={pageOf} selectedItemId={selectedItemId} hoverItemId={hoverItemId} onSelectItem={onSelectItem} onHoverItem={hover} />}
-        <Minimap scrollRef={scrollRef} pageCount={sizes.length} marks={marks} selectedItemId={selectedItemId} hoverItemId={hoverItemId} labels={labels} numbers={numbers} onSelectItem={onSelectItem} onHoverItem={hover} />
+        {minimap && <Minimap scrollRef={scrollRef} pageCount={sizes.length} marks={marks} selectedItemId={selectedItemId} hoverItemId={hoverItemId} labels={labels} numbers={numbers} onSelectItem={onSelectItem} onHoverItem={hover} />}
       </div>
-      <Loupe scrollRef={scrollRef} active={loupeToggle || zHeld} />
+      <Loupe scrollRef={scrollRef} active={loupe || zHeld} />
     </div>
   );
 }

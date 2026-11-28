@@ -398,3 +398,18 @@ Run `npm run dev` with `VERBATIM_MOCK=1` in `.env.local`.
 - **Show answer states on the minimap?** I could add a second, thin track for "not in document" and thrown-out answers (no position, just a count by page), if you want more on the strip. I left it out because it would be decoration.
 - **Key results by file id** if same-named files from different folders matter.
 - **A real device check** of the loupe and the phone layout is worth five minutes.
+
+---
+
+## Simplify pass (done)
+
+Rule: simple by default, details on demand. Nothing was removed; each part is hidden until asked for. After a review on a wide screen the default screen has these controls: the three counts (filters), the answer list, the PDF with its highlight, Previous and Next, one "Ask a new question" box with an Ask button, Export, and More (plus the setup rail toggle and the header's theme and Help). An e2e test counts them (10 or fewer, not counting rows and page markers).
+
+- **Behind one More menu:** search, timings and cost, "skip Not in document" while stepping, page map (minimap), zoom controls, magnifier (loupe), side notes, extracted text instead of the PDF, replay the quote check, copy a citation, clear the saved session. The state lives in `useViewOptions`, so the palette and shortcuts reach the same switches (`/` still opens search).
+- **One quiet line** replaces the timings strip: `Mock run · 0.4 s · no cost`. The full strip is More, Timings and cost.
+- **Compare views** (Ledger, Table, Matrix, Compare) appear only with two or more documents. Row density is no longer on screen (the palette still switches it).
+- **Header:** no Commands button and no How it works or Eval links once there are results (Help has them, and Commands with its shortcut). The header cost is plain text, not a button.
+- **Labels are sentence case.** Only the verification readout is mono. Section numbers are hidden.
+- **The verification readout shows only on the selected answer** (in the ledger row, or in the viewer sheet on a phone). The viewer no longer repeats the quote beside the list, since it is in the list and highlighted on the page.
+- **Question flow:** the box is labelled "Ask a new question". Typing in the command palette something that matches no command offers "Ask this as a new question". Checked end to end in mock mode (Enter, the Ask button, and the palette) with `e2e/simple.spec.ts`: the new row appears with an answer state, and the request contains only the new question.
+- **Hidden, not deleted:** the viewer's Close button, the per-quote Copy citation button, the PDF and Extracted text tabs, and the density switch are still in the code behind flags or menu items.

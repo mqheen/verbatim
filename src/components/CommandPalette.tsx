@@ -17,7 +17,7 @@ export interface Command {
 // Opens with Ctrl+K or Cmd+K (see ReviewApp). Type to filter with a forgiving
 // match, Up and Down to move, Enter to run, Esc to close. It is a native
 // <dialog>, so focus is trapped and returns to where it was when it closes.
-export function CommandPalette({ open, onClose, commands }: { open: boolean; onClose: () => void; commands: Command[] }) {
+export function CommandPalette({ open, onClose, commands, fallback }: { open: boolean; onClose: () => void; commands: Command[]; fallback?: { label: (query: string) => string; hint?: string; run: (query: string) => void } }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
@@ -30,7 +30,13 @@ export function CommandPalette({ open, onClose, commands }: { open: boolean; onC
     if (!open && d.open) d.close();
   }, [open]);
 
-  const shown = useMemo(() => rankBy(commands, query, (c) => `${c.group} ${c.label} ${c.keywords ?? ""}`, 40), [commands, query]);
+  const ranked = useMemo(() => rankBy(commands, query, (c) => `${c.group} ${c.label} ${c.keywords ?? ""}`, 40), [commands, query]);
+  // Free text that matches no command can be asked as a new question (when that is possible).
+  const text = query.trim();
+  const shown: Command[] = useMemo(
+    () => (ranked.length === 0 && fallback && text.length >= 3 ? [{ id: "ask-free-text", group: "Ask", label: fallback.label(text), hint: fallback.hint, run: () => fallback.run(text) }] : ranked),
+    [ranked, fallback, text],
+  );
   const at = Math.min(index, Math.max(0, shown.length - 1));
 
   function close() {
@@ -81,8 +87,8 @@ export function CommandPalette({ open, onClose, commands }: { open: boolean; onC
             aria-expanded="true"
             aria-controls={listId}
             aria-activedescendant={shown[at] ? `${listId}-${shown[at].id}` : undefined}
-            aria-label="Type a command or a question"
-            placeholder="Type a command, or a question number"
+            aria-label="Search commands, or type a question to ask"
+            placeholder="Search commands, or type a question to ask"
             className="w-full border-b border-rule bg-transparent px-4 py-3.5 font-mono text-sm text-ink outline-none placeholder:text-ink-faint"
           />
           <ul id={listId} role="listbox" aria-label="Commands" className="max-h-[50vh] overflow-y-auto py-1">

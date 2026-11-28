@@ -210,13 +210,12 @@ textarea:focus-visible {
   letter-spacing: -0.012em;
 }
 
-/* Small mono caption, used for section labels, units and readouts. */
+/* Small caption in sentence case, used for section labels and units. (Only the
+   verification readout is mono.) */
 .label {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1rem;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  font-weight: 500;
   color: var(--ink-muted);
 }
 

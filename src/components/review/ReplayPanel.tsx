@@ -229,7 +229,7 @@ function Replay({ review, items, pages, name }: { review: DocumentReview; items:
 }
 
 // A button that opens the replay for one finished document.
-export function ReplayButton({ name, review, pages, items }: { name: string; review: DocumentReview; pages: string[]; items: ChecklistItem[] }) {
+export function ReplayButton({ name, review, pages, items, hideTrigger = false }: { name: string; review: DocumentReview; pages: string[]; items: ChecklistItem[]; hideTrigger?: boolean }) {
   const [open, setOpen] = useState(false);
   // The command palette opens the replay of the document on screen with this event.
   useEffect(() => {
@@ -241,9 +241,11 @@ export function ReplayButton({ name, review, pages, items }: { name: string; rev
   }, [name]);
   return (
     <>
-      <Button size="sm" variant="ghost" className="mt-1 h-7 px-1.5 text-xs" onClick={() => setOpen(true)}>
-        <Spider className="h-4 w-4" /> Replay the quote check
-      </Button>
+      {!hideTrigger && (
+        <Button size="sm" variant="ghost" className="mt-1 h-7 px-1.5 text-xs" onClick={() => setOpen(true)}>
+          <Spider className="h-4 w-4" /> Replay the quote check
+        </Button>
+      )}
       <Dialog open={open} onClose={() => setOpen(false)} title="Replay the quote check" description={name} className="w-[min(94vw,56rem)]">
         <Replay review={review} items={items} pages={pages} name={name} />
       </Dialog>

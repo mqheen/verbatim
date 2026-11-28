@@ -28,6 +28,7 @@ import { DetailPanel } from "./review/DetailPanel";
 import { PrintReport } from "./review/PrintReport";
 import { ResultsSection } from "./review/ResultsSection";
 import { useResultsPrefs } from "./review/useResultsPrefs";
+import { useViewOptions } from "./review/useViewOptions";
 import { UploadPanel } from "./review/UploadPanel";
 import { useReviewSession, type Selected } from "./review/useReviewSession";
 
@@ -61,7 +62,7 @@ function ReviewAppInner() {
   const router = useRouter();
   const prefs = useResultsPrefs();
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [notesOn, setNotesOn] = useState(false);
+  const options = useViewOptions();
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null); // a row or a quote the pointer is on
   const [inViewIds, setInViewIds] = useState<string[]>([]); // answers whose quote is on screen in the viewer
@@ -101,7 +102,7 @@ function ReviewAppInner() {
   const stepSelection = (dir: 1 | -1) => {
     if (!activeName || !doneReview) return;
     const cur = selected && selected.file === activeName ? selected.itemId : null;
-    const next = cur ? stepAnswer(items, doneReview.answers, cur, dir, false) : (items[dir === 1 ? 0 : items.length - 1]?.id ?? null);
+    const next = cur ? stepAnswer(items, doneReview.answers, cur, dir, options.skipEmpty) : (items[dir === 1 ? 0 : items.length - 1]?.id ?? null);
     if (next) select({ file: activeName, itemId: next });
   };
   const copyCitation = async () => {
@@ -114,6 +115,11 @@ function ReviewAppInner() {
   const toggleFilter = (f: "found" | "not_found" | "unsupported") => prefs.setFilter(prefs.filter === f ? "all" : f);
   useHotkey("j", () => stepSelection(1), hotkeysOn);
   useHotkey("k", () => stepSelection(-1), hotkeysOn);
+  useHotkey("/", (e) => {
+    e.preventDefault();
+    options.setSearchOpen(true);
+    setTimeout(() => document.getElementById("search-answers")?.focus(), 0);
+  }, hotkeysOn);
   useHotkey("1", () => toggleFilter("found"), hotkeysOn);
   useHotkey("2", () => toggleFilter("not_found"), hotkeysOn);
   useHotkey("3", () => toggleFilter("unsupported"), hotkeysOn);
@@ -154,7 +160,16 @@ function ReviewAppInner() {
       { id: "json", group: "Export", label: "Export JSON", run: session.exportJson },
       { id: "print", group: "Export", label: "Printable report", run: session.printReport },
     );
-    if (selected) commands.push({ id: "notes", group: "View", label: notesOn ? "Hide side notes" : "Show side notes beside the document", run: () => setNotesOn((v) => !v) });
+    commands.push(
+      { id: "opt-search", group: "View", label: options.searchOpen ? "Hide search" : "Search answers", hint: "/", run: () => options.setSearchOpen(!options.searchOpen) },
+      { id: "opt-timings", group: "View", label: options.showTimings ? "Hide timings and cost" : "Show timings and cost", run: () => options.setShowTimings(!options.showTimings) },
+      { id: "opt-map", group: "View", label: options.minimap ? "Hide the page map" : "Show the page map", run: () => options.setMinimap(!options.minimap) },
+      { id: "opt-zoom", group: "View", label: options.zoomControls ? "Hide zoom controls" : "Show zoom controls", run: () => options.setZoomControls(!options.zoomControls) },
+      { id: "opt-loupe", group: "View", label: options.loupe ? "Turn the magnifier off" : "Turn the magnifier on", run: () => options.setLoupe(!options.loupe) },
+      { id: "opt-text", group: "View", label: options.textView ? "Show the PDF" : "Show extracted text instead of the PDF", run: () => options.setTextView(!options.textView) },
+      { id: "opt-skip", group: "View", label: options.skipEmpty ? "Stop skipping \u201cNot in document\u201d" : "Skip \u201cNot in document\u201d when stepping", run: () => options.setSkipEmpty(!options.skipEmpty) },
+      { id: "notes", group: "View", label: options.notes ? "Hide side notes" : "Show side notes beside the document", run: () => options.setNotes(!options.notes) },
+    );
     if (selected) commands.push({ id: "close-viewer", group: "View", label: "Close the document viewer", hint: "Esc", run: () => select(null) });
   }
   if (session.files.length > 0 && !session.running) commands.push({ id: "run", group: "Run", label: `Review ${session.files.length} document${session.files.length === 1 ? "" : "s"}`, run: () => void session.run() });
@@ -189,8 +204,7 @@ function ReviewAppInner() {
         hoverItemId={hoverId}
         onHoverItem={setHoverId}
         onViewItems={setInViewIds}
-        notes={notesOn}
-        onNotes={setNotesOn}
+        options={options}
       />
     ) : null;
 
@@ -199,12 +213,10 @@ function ReviewAppInner() {
       <ShareLinkLoader onLoad={session.replaceChecklist} />
       {session.demo && <DemoBanner />}
       <AppHeader
+        quiet={hasResults}
         status={<HeaderStatus summary={session.runSummary} mock={session.mock} breakdown={usageBreakdown(Object.entries(results))} />}
         help={
           <>
-            <button type="button" onClick={() => setPaletteOpen(true)} className="label hidden items-center gap-1.5 border border-line-strong px-2 py-1 hover:bg-surface-2 hover:text-ink lg:flex" aria-label="Open the command palette">
-              Commands <kbd className="font-mono text-[10px]">Ctrl K</kbd>
-            </button>
             <HelpMenu onShortcuts={() => setShortcutsOpen(true)} onResetTips={tips.reset} onCommands={() => setPaletteOpen(true)} />
           </>
         }
@@ -219,9 +231,9 @@ function ReviewAppInner() {
                 <UploadPanel session={view} />
               </>
             }
-            results={<ResultsSection session={view} fill={wide} hoverId={hoverId} onHover={setHoverId} inView={inView} prefs={prefs} />}
+            results={<ResultsSection session={view} fill={wide} hoverId={hoverId} onHover={setHoverId} inView={inView} prefs={prefs} options={options} onCopyCitation={() => void copyCitation()} canCite={Boolean(selected && doneReview?.answers.find((x) => x.itemId === selected.itemId)?.quotes.length)} />}
             viewer={viewer}
-            viewerWide={notesOn && wide}
+            viewerWide={options.notes && wide}
           />
         </main>
       ) : (
@@ -239,7 +251,12 @@ function ReviewAppInner() {
       <div className="print-report-root">
         <PrintReport report={session.report} />
       </div>
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        commands={commands}
+        fallback={doneNames.length > 0 && !session.asking && !session.running ? { label: (q) => `Ask this as a new question: \u201c${q}\u201d`, hint: "Enter", run: (q) => void session.ask(q) } : undefined}
+      />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </>
   );

@@ -7,9 +7,9 @@ import type { CellStatus } from "@/lib/types";
 import { useCountUp } from "./useCountUp";
 
 const CELLS: { status: CellStatus; label: string; short: string; Icon: typeof CheckCircle2; tone: string }[] = [
-  { status: "found", label: "Verified", short: "VERIFIED", Icon: CheckCircle2, tone: "text-verified-ink" },
-  { status: "not_found", label: "Not in document", short: "NOT IN DOC", Icon: CircleDashed, tone: "text-ink" },
-  { status: "unsupported", label: "Thrown out", short: "THROWN OUT", Icon: AlertTriangle, tone: "text-thrown-ink" },
+  { status: "found", label: "Verified", short: "Verified", Icon: CheckCircle2, tone: "text-verified-ink" },
+  { status: "not_found", label: "Not in document", short: "Not in document", Icon: CircleDashed, tone: "text-ink" },
+  { status: "unsupported", label: "Thrown out", short: "Thrown out", Icon: AlertTriangle, tone: "text-thrown-ink" },
 ];
 
 function Cell({ status, n, active, onPick }: { status: CellStatus; n: number; active: boolean; onPick: () => void }) {

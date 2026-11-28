@@ -15,9 +15,9 @@ import { DocumentIndex } from "@/lib/verify";
 // an icon, and never show the model's explanation.
 
 const STATE = {
-  found: { label: "VERIFIED", Icon: CheckCircle2, tone: "text-verified-ink" },
-  not_found: { label: "NOT IN DOC", Icon: CircleDashed, tone: "text-absent" },
-  unsupported: { label: "THROWN OUT", Icon: AlertTriangle, tone: "text-thrown-ink" },
+  found: { label: "Verified", Icon: CheckCircle2, tone: "text-verified-ink" },
+  not_found: { label: "Not in document", Icon: CircleDashed, tone: "text-absent" },
+  unsupported: { label: "Thrown out", Icon: AlertTriangle, tone: "text-thrown-ink" },
 } as const;
 
 export interface LedgerProps {
@@ -104,7 +104,7 @@ export function Ledger({ review, items, pages, filter, query, selectedId, hoverI
         };
 
         if (a.status === "found" && q) {
-          const readout = buildReadout(pages, q.text, q.page);
+          const readout = selected ? buildReadout(pages, q.text, q.page) : null;
           return (
             <li key={it.id}>
               <button {...common} aria-label={`${n}. ${it.question} Verified on page ${q.page}. Open in the document.`} className={cn(shell, "py-[var(--row-py)]")}>
@@ -113,7 +113,7 @@ export function Ledger({ review, items, pages, filter, query, selectedId, hoverI
                 <span className="min-w-0">
                   <span className="block text-xs leading-snug font-medium text-ink-muted">{it.question}</span>
                   <span className="mt-1 block text-[15px] leading-snug font-medium text-ink">&ldquo;{oneLine(q.text)}&rdquo;</span>
-                  <span className="mt-1.5 block font-mono text-[10.5px] leading-relaxed text-ink-muted">{readout.text}</span>
+                  {readout && <span className="mt-1.5 block font-mono text-[10.5px] leading-relaxed text-ink-muted">{readout.text}</span>}
                   {a.quotes.length > 1 && <span className="mt-1 block font-mono text-[10.5px] text-ink-muted">+{a.quotes.length - 1} more verified {a.quotes.length === 2 ? "quote" : "quotes"}</span>}
                   <StateCell status="found" className="mt-1.5 sm:hidden" />
                 </span>

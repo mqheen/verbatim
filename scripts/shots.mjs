@@ -11,6 +11,12 @@ const THEMES = (process.env.THEMES ?? "light,dark").split(",");
 const REDUCED = process.env.REDUCED === "1";
 mkdirSync(OUT, { recursive: true });
 
+// Pick an item from the More menu.
+async function more(page, name) {
+  await page.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitemcheckbox", { name }).or(page.getByRole("menuitem", { name })).first().click();
+}
+
 const scenarios = {
   async home(page) {
     await page.goto(BASE + (process.env.PATH_SUFFIX ?? "/"));
@@ -59,6 +65,7 @@ const scenarios = {
   },
   async "viewer-zoom"(page) {
     await scenarios.viewer(page);
+    await more(page, "Zoom controls");
     await page.getByRole("button", { name: "Zoom in" }).click();
     await page.getByRole("button", { name: "Zoom in" }).click();
     await page.waitForTimeout(2000);
@@ -71,13 +78,13 @@ const scenarios = {
   },
   async replay(page) {
     await scenarios.results(page);
-    await page.getByRole("button", { name: "Replay the quote check" }).first().click();
+    await more(page, "Replay the quote check");
     await page.getByRole("button", { name: "Play", exact: true }).click();
     await page.waitForTimeout(Number(process.env.REPLAY_WAIT ?? 5500));
   },
   async "replay-done"(page) {
     await scenarios.results(page);
-    await page.getByRole("button", { name: "Replay the quote check" }).first().click();
+    await more(page, "Replay the quote check");
     const skip = page.getByRole("button", { name: "Skip to summary" });
     if (await skip.count()) await skip.click();
     await page.waitForTimeout(500);
@@ -100,12 +107,12 @@ const scenarios = {
   },
   async notes(page) {
     await scenarios.viewer(page);
-    await page.getByRole("button", { name: "Side notes" }).click();
+    await more(page, "Side notes");
     await page.waitForTimeout(1500);
   },
   async loupe(page) {
     await scenarios.viewer(page);
-    await page.getByRole("button", { name: /^Loupe/ }).click();
+    await more(page, "Magnifier");
     await page.mouse.move(1000, 600);
     await page.mouse.move(1010, 604);
     await page.waitForTimeout(500);
@@ -117,7 +124,7 @@ const scenarios = {
   },
   async replaytl(page) {
     await scenarios.results(page);
-    await page.getByRole("button", { name: "Replay the quote check" }).first().click();
+    await more(page, "Replay the quote check");
     await page.getByRole("button", { name: "Skip to summary" }).click();
     await page.getByRole("button", { name: "Step back to the previous quote" }).click();
     await page.waitForTimeout(500);

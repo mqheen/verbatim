@@ -19,6 +19,10 @@ import { MatrixView } from "./MatrixView";
 import { ResultsList } from "./ResultsList";
 import { ResultsTable } from "./ResultsTable";
 import { ReplayButton } from "./ReplayPanel";
+import { MoreMenu } from "./MoreMenu";
+import type { ViewOptions } from "./useViewOptions";
+import { formatMs } from "@/lib/stage-timings";
+import { formatCost } from "@/lib/run-status";
 import { RunRowStatus } from "./RunRowStatus";
 import { StageReadout } from "./StageReadout";
 import type { DocumentReview } from "@/lib/types";
@@ -39,6 +43,9 @@ export function ResultsSection({
   onHover,
   inView,
   prefs,
+  options,
+  onCopyCitation,
+  canCite,
 }: {
   session: ReviewSession;
   fill: boolean;
@@ -46,9 +53,12 @@ export function ResultsSection({
   onHover: (id: string | null) => void;
   inView: ReadonlySet<string>;
   prefs: ResultsPrefs;
+  options: ViewOptions;
+  onCopyCitation: () => void;
+  canCite: boolean;
 }) {
   const { emptyDocs, results, items, selected } = session;
-  const { filter, setFilter, query, setQuery, view, setView, density, setDensity: pickDensity } = prefs;
+  const { filter, setFilter, query, setQuery, setView, density, setDensity: pickDensity } = prefs;
   const [docChoice, setDocChoice] = useState<string | null>(null);
 
   const model = useMemo(
@@ -56,6 +66,8 @@ export function ResultsSection({
     [results, items, filter, query, selected, session.setSelected, session.files, session.cancel, session.retry],
   );
   const doneDocs = useMemo(() => Object.entries(results).flatMap(([name, r]) => (r.state === "done" ? [[name, r] as const] : [])), [results]);
+  // Table, Matrix and Compare are for comparing documents, so they only exist with two or more.
+  const view = doneDocs.length >= 2 ? prefs.view : "ledger";
   const pending = Object.entries(results).filter(([, r]) => r.state !== "done");
   const activeName = (selected && results[selected.file]?.state === "done" ? selected.file : null) ?? (docChoice && results[docChoice]?.state === "done" ? docChoice : null) ?? doneDocs[0]?.[0] ?? null;
   const active = activeName ? results[activeName] : undefined;
@@ -110,43 +122,48 @@ export function ResultsSection({
         id="results-title"
         right={
           <>
-            {session.savedAt !== null && (
-              <button type="button" onClick={() => void session.clearSession()} title="Your results and PDFs are saved in this browser only, so a reload does not lose them." className="label border border-line-strong px-2 py-1 hover:bg-surface-2 hover:text-ink">
-                Clear session
-              </button>
-            )}
-          <Popover
-            label={
-              <>
-                <Download className="h-3.5 w-3.5" aria-hidden /> Export
-              </>
-            }
-            buttonProps={{ size: "sm", "aria-label": "Export results" }}
-            panelClassName="w-60"
-          >
-            {(close) => (
-              <ul className="text-sm">
-                {[
-                  { icon: FileSpreadsheet, label: "CSV (spreadsheet)", run: session.exportCsv },
-                  { icon: FileJson, label: "JSON (full results)", run: session.exportJson },
-                  { icon: Printer, label: "Printable report", run: session.printReport },
-                ].map(({ icon: Icon, label, run }) => (
-                  <li key={label}>
-                    <button
-                      type="button"
-                      className="flex w-full items-center gap-2 px-2.5 py-2 text-left hover:bg-surface-2"
-                      onClick={() => {
-                        close();
-                        run();
-                      }}
-                    >
-                      <Icon className="h-4 w-4 text-ink-muted" aria-hidden /> {label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Popover>
+            <Popover
+              label={
+                <>
+                  <Download className="h-3.5 w-3.5" aria-hidden /> Export
+                </>
+              }
+              buttonProps={{ size: "sm", "aria-label": "Export results" }}
+              panelClassName="w-60"
+            >
+              {(close) => (
+                <ul className="text-sm">
+                  {[
+                    { icon: FileSpreadsheet, label: "CSV (spreadsheet)", run: session.exportCsv },
+                    { icon: FileJson, label: "JSON (full results)", run: session.exportJson },
+                    { icon: Printer, label: "Printable report", run: session.printReport },
+                  ].map(({ icon: Icon, label, run }) => (
+                    <li key={label}>
+                      <button
+                        type="button"
+                        className="flex w-full items-center gap-2 px-2.5 py-2 text-left hover:bg-surface-2"
+                        onClick={() => {
+                          close();
+                          run();
+                        }}
+                      >
+                        <Icon className="h-4 w-4 text-ink-muted" aria-hidden /> {label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Popover>
+            <MoreMenu
+              options={options}
+              hasViewer={selected !== null}
+              canReplay={activeDone !== null}
+              onReplay={() => activeName && window.dispatchEvent(new CustomEvent("verbatim:replay", { detail: activeName }))}
+              canCite={canCite}
+              onCopyCitation={onCopyCitation}
+              canClear={session.savedAt !== null}
+              onClearSession={() => void session.clearSession()}
+            />
           </>
         }
       >
@@ -160,11 +177,16 @@ export function ResultsSection({
       )}
 
       {view === "ledger" && activeDone && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-          <div className="min-w-0 flex-1 basis-80">
-            <StageReadout timings={activeDone.timings} usage={activeDone.review.usage} mock={session.mock} />
-          </div>
-          {activeName && <ReplayButton name={activeName} review={activeDone.review} pages={activeDone.pages} items={items} />}
+        <div className="mt-2">
+          <p className="text-xs text-ink-muted" data-quiet-line>
+            {session.mock ? "Mock run" : "Run"} · {formatMs(activeDone.timings.totalMs)} · {session.mock ? "no cost" : formatCost(activeDone.review.usage.costUsd)}
+          </p>
+          {options.showTimings && (
+            <div className="mt-2">
+              <StageReadout timings={activeDone.timings} usage={activeDone.review.usage} mock={session.mock} />
+            </div>
+          )}
+          {activeName && <ReplayButton name={activeName} review={activeDone.review} pages={activeDone.pages} items={items} hideTrigger />}
         </div>
       )}
 
@@ -174,14 +196,22 @@ export function ResultsSection({
         </div>
       )}
 
-      <div className="mt-3">
-        <FilterBar query={query} onQuery={setQuery} view={view} onView={setView} density={density} onDensity={pickDensity} matches={matchCount(reviews, filter, query)} filtering={isFiltering(filter, query)} canCompare={doneDocs.length >= 2} />
-      </div>
-
-      {session.mock && (
-        <p className="label mt-3 border border-dashed border-line-strong bg-surface px-3 py-1.5 normal-case tracking-normal">
-          Mock mode: answers come from a keyword matcher, not Claude. Use it only to try the interface.
-        </p>
+      {(options.searchOpen || query.trim() !== "" || doneDocs.length >= 2) && (
+        <div className="mt-3">
+          <FilterBar
+            query={query}
+            onQuery={setQuery}
+            view={view}
+            onView={setView}
+            density={density}
+            onDensity={pickDensity}
+            matches={matchCount(reviews, filter, query)}
+            filtering={isFiltering(filter, query)}
+            canCompare={doneDocs.length >= 2}
+            searchOpen={options.searchOpen || query.trim() !== ""}
+            showViews={doneDocs.length >= 2}
+          />
+        </div>
       )}
       {emptyDocs.length > 0 && (
         <div className="mt-3 border border-thrown/40 bg-thrown-soft px-3 py-2 text-sm text-thrown-ink">

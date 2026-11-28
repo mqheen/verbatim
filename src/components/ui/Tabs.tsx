@@ -64,8 +64,8 @@ export function Tabs<T extends string>({
               move(i, e.key === "ArrowRight" ? 1 : -1);
             }}
             className={cn(
-              "inline-flex items-center gap-1.5 border-r border-line font-mono tracking-wider uppercase transition-colors duration-150 last:border-r-0 disabled:opacity-40",
-              size === "sm" ? "h-7 px-2 text-[10.5px]" : "h-8 px-3 text-xs",
+              "inline-flex items-center gap-1.5 border-r border-line font-medium transition-colors duration-150 last:border-r-0 disabled:opacity-40",
+              size === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-sm",
               active ? "bg-ink text-paper" : "text-ink-muted hover:bg-surface-2 hover:text-ink",
             )}
           >

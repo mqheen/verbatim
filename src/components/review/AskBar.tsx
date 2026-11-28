@@ -22,15 +22,15 @@ export function AskBar({ onAsk, asking, onCancel, pendingCount }: { onAsk: (ques
         void submit();
       }}
     >
-      <label htmlFor="ask-more" className="label">
-        Ask another
+      <label htmlFor="ask-more" className="sr-only">
+        Ask a new question
       </label>
       <input
         id="ask-more"
         value={q}
         onChange={(e) => setQ(e.target.value)}
         disabled={asking}
-        placeholder="A new question, asked of every document"
+        placeholder="Ask a new question about this document"
         className="h-8 min-w-48 flex-1 border border-line-strong bg-surface px-2.5 text-sm text-ink placeholder:text-ink-faint disabled:opacity-60"
       />
       {asking ? (
@@ -43,12 +43,12 @@ export function AskBar({ onAsk, asking, onCancel, pendingCount }: { onAsk: (ques
         </Button>
       )}
       {asking && (
-        <span className="label normal-case tracking-normal" role="status">
+        <span className="label" role="status">
           Asking only the new question...
         </span>
       )}
       {!asking && pendingCount > 0 && (
-        <button type="button" onClick={() => void onAsk()} className="label border border-line-strong px-2 py-1 normal-case tracking-normal hover:bg-surface-2 hover:text-ink">
+        <button type="button" onClick={() => void onAsk()} className="label border border-line-strong px-2 py-1 hover:bg-surface-2 hover:text-ink">
           {pendingCount} question{pendingCount === 1 ? " is" : "s are"} in the checklist but not answered yet. Ask {pendingCount === 1 ? "it" : "them"}
         </button>
       )}

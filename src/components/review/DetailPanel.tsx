@@ -1,9 +1,8 @@
 "use client";
 
-import { ArrowLeft, ChevronLeft, ChevronRight, Copy, StickyNote, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Copy, X } from "lucide-react";
 import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/Button";
-import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
 import { copyText } from "@/lib/clipboard";
 import { citation, showExplanation, STATUS_LABELS } from "@/lib/display";
@@ -13,6 +12,11 @@ import { buildReadout } from "@/lib/readout";
 import { isTypingTarget } from "@/lib/shortcuts";
 import type { ChecklistItem, DocumentReview } from "@/lib/types";
 import PdfViewer from "./PdfViewer";
+import type { ViewOptions } from "./useViewOptions";
+
+// Parts of the viewer that are built but not shown by default.
+const SHOW_CLOSE = false; // Esc closes the viewer
+const SHOW_CITE_BUTTON = false; // "c", the More menu and the palette copy a citation
 import { TextPage } from "./TextPage";
 
 // Extracted-text fallback for one answer. Keyed by the answer, so it starts on
@@ -52,8 +56,7 @@ export function DetailPanel({
   hoverItemId = null,
   onHoverItem,
   onViewItems,
-  notes = false,
-  onNotes,
+  options,
 }: {
   items: ChecklistItem[];
   review: DocumentReview;
@@ -67,27 +70,23 @@ export function DetailPanel({
   hoverItemId?: string | null;
   onHoverItem?: (itemId: string | null) => void;
   onViewItems?: (itemIds: string[]) => void;
-  notes?: boolean; // side notes in the margin
-  onNotes?: (on: boolean) => void;
+  options: ViewOptions; // which optional parts are shown (page map, zoom, magnifier, side notes, text view, skip)
 }) {
   const toast = useToast();
   const answer = review.answers.find((a) => a.itemId === itemId);
   const question = items.find((i) => i.id === itemId);
-  const [view, setView] = useState<"pdf" | "text">(file ? "pdf" : "text");
   const [pdfError, setPdfError] = useState<string | null>(null);
-  const [skipEmpty, setSkipEmpty] = useState(false);
-  const [nonce, setNonce] = useState(0); // bumped to scroll to the answer again
+  const skipEmpty = options.skipEmpty;
 
   // Every verified quote in the document, placed on its pages. Display only:
   // the quotes were already accepted by verify.ts.
   const set = useMemo(() => buildHighlights(review, items, pages), [review, items, pages]);
   const labels = useMemo(() => Object.fromEntries(items.map((i) => [i.id, i.question])), [items]);
 
-  const onPdfFail = useCallback((message: string) => {
-    setPdfError(message);
-    setView("text");
-  }, []);
+  const onPdfFail = useCallback((message: string) => setPdfError(message), []);
   const canRender = Boolean(file) && pdfError === null;
+  // The PDF by default. The extracted text when asked for, or when the PDF can't be shown.
+  const view: "pdf" | "text" = options.textView || !canRender ? "text" : "pdf";
 
   if (!answer || !question) return null;
 
@@ -116,11 +115,7 @@ export function DetailPanel({
       className={`flex flex-col outline-none ${layout === "sheet" ? "h-dvh" : "h-full"}`}
     >
       <div className="shrink-0 space-y-2 border-b border-rule p-4">
-        <div className="flex items-center gap-2">
-          <span className="label text-ink" aria-hidden>03</span>
-          <span className="label font-semibold text-ink">Document</span>
-          <span className="label ml-auto max-w-[55%] truncate normal-case tracking-normal">{fileName}</span>
-        </div>
+        <p className="label truncate">{fileName}</p>
         {layout === "sheet" && (
           <Button variant="secondary" size="sm" onClick={onClose}>
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Back to results
@@ -129,11 +124,11 @@ export function DetailPanel({
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h3 className="font-serif text-lg leading-snug font-medium">
-              <span className="mr-1.5 font-mono text-sm text-ink-muted tabular-nums">Q{String(number).padStart(2, "0")}</span>
+              <span className="mr-1.5 text-sm text-ink-muted tabular-nums">{number}.</span>
               {question.question}
             </h3>
           </div>
-          {layout === "pane" && (
+          {layout === "pane" && SHOW_CLOSE && (
             <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close viewer">
               <X className="h-3.5 w-3.5" aria-hidden /> Close
             </Button>
@@ -149,10 +144,6 @@ export function DetailPanel({
           <span className="label tabular-nums" aria-live="polite">
             {pos.index ? `${pos.index} of ${pos.total}` : `${pos.total} answers`}
           </span>
-          <label className="label ml-auto flex items-center gap-1.5 normal-case tracking-normal">
-            <input type="checkbox" checked={skipEmpty} onChange={(e) => setSkipEmpty(e.target.checked)} />
-            Skip &ldquo;{STATUS_LABELS.not_found}&rdquo;
-          </label>
         </div>
       </div>
 
@@ -167,29 +158,26 @@ export function DetailPanel({
         {answer.status === "unsupported" && (
           <p className="text-sm text-thrown-ink">The model claimed an answer, but none of its quotes appear in the document, so the answer was thrown out.</p>
         )}
-        {answer.quotes.length > 0 && (
+        {/* Beside the list the quote is already shown in the list and highlighted in the PDF, so it is only repeated here on a phone. */}
+        {answer.quotes.length > 0 && layout === "sheet" && (
           <ul className="space-y-2">
             {answer.quotes.map((q, i) => (
               <li key={i}>
-                <button
-                  type="button"
-                  onClick={() => setNonce((n) => n + 1)}
-                  className="w-full border-l-[3px] border-verified bg-verified-soft px-3 pt-2 pb-1.5 text-left hover:bg-verified-hl"
-                >
+                <div className="w-full border-l-[3px] border-verified bg-verified-soft px-3 pt-2 pb-1.5 text-left">
                   <span className="block text-sm leading-snug font-medium">&ldquo;{q.text}&rdquo;</span>
-                  <span className="mt-1 block font-mono text-[10.5px] leading-relaxed text-ink-muted">{buildReadout(pages, q.text, q.page).text}</span>
-                </button>
-                <button
+                  {layout === "sheet" && <span className="mt-1 block font-mono text-[10.5px] leading-relaxed text-ink-muted">{buildReadout(pages, q.text, q.page).text}</span>}
+                </div>
+                {SHOW_CITE_BUTTON && <button
                   type="button"
                   onClick={async () => {
                     const ok = await copyText(citation(fileName, q.page, q.text));
                     toast({ title: ok ? "Citation copied" : "Could not copy", description: ok ? `${fileName}, p. ${q.page}` : "Your browser blocked the clipboard.", tone: ok ? "success" : "error" });
                   }}
                   aria-label={`Copy citation for the quote on page ${q.page}`}
-                  className="label flex w-full items-center gap-1.5 border-l-[3px] border-verified/40 bg-surface px-3 py-1 text-left normal-case tracking-normal hover:bg-surface-2 hover:text-ink"
+                  className="label flex w-full items-center gap-1.5 border-l-[3px] border-verified/40 bg-surface px-3 py-1 text-left hover:bg-surface-2 hover:text-ink"
                 >
                   <Copy className="h-3 w-3" aria-hidden /> Copy citation
-                </button>
+                </button>}
               </li>
             ))}
           </ul>
@@ -197,28 +185,10 @@ export function DetailPanel({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-3 pb-2">
-        <div className="flex items-center gap-2">
-          <Tabs
-            label="Document view"
-            size="sm"
-            className="self-start"
-            value={view}
-            onChange={setView}
-            items={[
-              { value: "pdf", label: "PDF", disabled: !canRender },
-              { value: "text", label: "Extracted text" },
-            ]}
-          />
-          {layout === "pane" && view === "pdf" && onNotes && (
-            <Button size="sm" variant="secondary" className="ml-auto" aria-pressed={notes} onClick={() => onNotes(!notes)}>
-              <StickyNote className="h-3.5 w-3.5" aria-hidden /> Side notes
-            </Button>
-          )}
-        </div>
         {pdfError && <p className="text-xs text-thrown-ink">The PDF could not be rendered ({pdfError}), so the extracted text is shown instead.</p>}
         {!file && <p className="text-xs text-ink-muted">The PDF isn&apos;t available here (it was removed, or it was too large to keep in your saved session). Add it again to see the pages. The extracted text is shown instead.</p>}
         {set.unplaced.some((u) => u.itemId === itemId) && view === "pdf" && (
-          <p className="text-xs text-thrown-ink">A verified quote could not be placed on the rendered page. Use the Extracted text tab to see it.</p>
+          <p className="text-xs text-thrown-ink">A verified quote could not be placed on the rendered page. Open More and choose Extracted text instead of the PDF to see it.</p>
         )}
         <div className="min-h-64 flex-1">
           {view === "pdf" && file && canRender ? (
@@ -228,14 +198,17 @@ export function DetailPanel({
               pages={pages}
               set={set}
               selectedItemId={itemId}
-              revealKey={`${itemId}:${nonce}`}
+              revealKey={itemId}
               labels={labels}
               onSelectItem={onSelect}
               onFail={onPdfFail}
               hoverItemId={hoverItemId}
               onHoverItem={onHoverItem}
               onViewItems={onViewItems}
-              notes={notes && layout === "pane"}
+              notes={options.notes && layout === "pane"}
+              minimap={options.minimap}
+              zoomControls={options.zoomControls}
+              loupe={options.loupe}
             />
           ) : (
             <TextView

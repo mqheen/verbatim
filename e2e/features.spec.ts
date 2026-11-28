@@ -22,7 +22,7 @@ test("ask one more question: only the new question runs, on every document, and 
     await route.continue();
   });
   const before = await page.locator("[data-ledger-row]").count();
-  await page.getByLabel("Ask another").fill("Is there a confidentiality clause?");
+  await page.getByLabel("Ask a new question").fill("Is there a confidentiality clause?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.locator("[data-ledger-row]")).toHaveCount(before + 1, { timeout: 40_000 });
   expect(requests.length).toBe(2); // one request per document, not a full rerun of 13 questions
@@ -47,21 +47,30 @@ test("compare shows the same questions side by side and a citation can be copied
   expect(text).toMatch(/^one\.pdf, p\. \d+: ".+"$/);
 });
 
-test("copy as citation from the viewer", async ({ page }) => {
+test("copy as citation from the More menu and the c key", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Try a contract" }).first().click();
-  const viewer = page.getByRole("complementary", { name: "Document viewer" });
-  await expect(viewer.getByRole("button", { name: /^Copy citation/ }).first()).toBeVisible({ timeout: 30_000 });
-  await viewer.getByRole("button", { name: /^Copy citation/ }).first().click();
+  await expect(page.getByRole("complementary", { name: "Document viewer" }).locator("[data-hl-item]").first()).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitem", { name: "Copy a citation for this answer" }).click();
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toMatch(/^sample-services-agreement\.pdf, p\. \d+: "Thereafter/);
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await page.locator("body").click({ position: { x: 5, y: 300 } });
+  await page.keyboard.press("c");
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^sample-services-agreement\.pdf, p\. \d+: "/);
 });
 
 test("the last session survives a reload, and Clear session removes it", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Try a contract" }).first().click();
   await expect(page.locator("[data-cell-status=found]").first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "Clear session" })).toBeVisible({ timeout: 10_000 }); // saved
+  await expect.poll(async () => {
+    await page.getByRole("button", { name: "More options" }).click();
+    const there = await page.getByRole("menuitem", { name: "Clear the saved session" }).isVisible();
+    await page.keyboard.press("Escape");
+    return there;
+  }, { timeout: 15_000 }).toBe(true); // saved
 
   await page.reload();
   await expect(page.locator("[data-cell-status=found]").first()).toBeVisible({ timeout: 20_000 });
@@ -70,7 +79,8 @@ test("the last session survives a reload, and Clear session removes it", async (
   const viewer = page.getByRole("complementary", { name: "Document viewer" });
   await expect(viewer.locator("[data-hl-item]").first()).toBeVisible({ timeout: 20_000 });
 
-  await page.getByRole("button", { name: "Clear session" }).first().click();
+  await page.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitem", { name: "Clear the saved session" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("quote");
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("quote");
@@ -101,7 +111,7 @@ test("a whole review with the keyboard alone: run, step, filter, ask, cite, clos
   await expect(page.getByText("Citation copied").first()).toBeVisible();
 
   await page.keyboard.press("a");
-  await expect(page.getByLabel("Ask another")).toBeFocused();
+  await expect(page.getByLabel("Ask a new question")).toBeFocused();
   await page.keyboard.type("Is there a warranty?");
   await page.keyboard.press("Enter");
   await expect(page.getByText("Question answered")).toBeVisible({ timeout: 30_000 });

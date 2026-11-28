@@ -11,19 +11,17 @@ Works for any kind of document. It ships with checklists for contracts, privacy 
 ## What you can do
 
 - **Review in one click.** "Try a contract" or "Try a privacy policy" runs a real review of a sample and shows the results.
-- **Read the ledger.** One row per question. A verified row leads with the quote and a readout of what the check did (`Exact match · 32 words · p.1 · lines 8-10 · normalized: line break`). "Not in document" is one quiet line. A thrown-out answer is hatched and never shows the model's explanation.
+- **Read the ledger.** One row per question. A verified row leads with the quote, and the one you open shows a readout of what the check did (`Exact match · 32 words · p.1 · lines 8-10 · normalized: line break`). "Not in document" is one quiet line. A thrown-out answer is hatched and never shows the model's explanation.
 - **Filter with the counts.** The three big numbers (verified, not in document, thrown out) are the filters, with a bar showing the split.
-- **See the quote on the page.** Highlights sit behind the text, so nothing is ever drawn over a word. A numbered marker in the page margin, a minimap with a tick per quote (click, drag, or use the arrow keys), hover a row to light its quote, and a loupe to magnify.
-- **Add notes beside the document.** Side notes puts each verified answer in the margin next to its quote.
-- **Ask one more question.** Add a question after a run and only that question is asked, of every document, and merged into the results.
-- **Compare documents.** Two to four side by side, with the words that differ underlined. It says whether the text differs, never which is better.
-- **Cite a quote.** One click copies `Services Agreement.pdf, p. 2: "..."`.
-- **Work from the keyboard.** Ctrl+K opens a command palette that can do everything. `j` and `k` step through answers, `1` `2` `3` filter, `a` asks, `c` copies a citation.
-- **Pick up where you left off.** The last run is kept in your browser (and only there), with a Clear session button.
-- **Watch the quote check.** "Replay the quote check" walks to where each quote was found, with a timeline you can step and scrub. It plays back the real result, not a script.
+- **See the quote on the page.** Highlights sit behind the text, so nothing is ever drawn over a word, and a numbered marker sits in the page margin. Previous and Next step through the answers.
+- **Ask a new question.** Type it under the counts and press Enter. Only that question is asked, of every document, and merged into the results. You can also type a question into the command palette.
+- **Export.** CSV, JSON, or a printable report.
+- **Compare documents.** With two or more documents, Table, Matrix and Compare appear. Compare shows two to four side by side with the words that differ underlined. It says whether the text differs, never which is better.
+- **More, when you want it.** One menu holds search, timings and cost, the quote-check replay (with a timeline you can step and scrub), a page map, zoom controls, a magnifier, side notes beside the document, the extracted text, a citation copy, and Clear session.
+- **Work from the keyboard.** Ctrl+K (Cmd+K on a Mac) opens a command palette that can do everything. `j` and `k` step through answers, `1` `2` `3` filter, `/` searches, `a` asks, `c` copies a citation. Help lists them all.
+- **Pick up where you left off.** The last run is kept in your browser (and only there). Clear it from the More menu.
 - **Use your own checklist.** Start from a template, edit, reorder, add guidance, save it on your device, import or export it as JSON, or share it as a link.
-- **Run a batch.** Drop several PDFs, two are reviewed at a time, with cancel and retry per document, real time per stage, and a cost breakdown.
-- **Take the results with you.** CSV, JSON, or a printable report.
+- **Run a batch.** Drop several PDFs, two are reviewed at a time, with cancel and retry per document.
 - **Check the numbers.** The [`/eval`](src/app/eval/page.tsx) page shows results against labeled contracts, or says honestly that none have been run.
 
 | The command palette | Compare two documents |

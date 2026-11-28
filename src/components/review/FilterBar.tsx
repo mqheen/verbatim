@@ -4,7 +4,6 @@ import { AlignJustify, Columns2, LayoutGrid, List, Rows3, Search, Table2, X } fr
 import { useRef } from "react";
 import { Kbd } from "@/components/ui/Kbd";
 import { Tabs } from "@/components/ui/Tabs";
-import { useHotkey } from "@/components/onboarding/useHotkey";
 
 export type ResultsView = "ledger" | "table" | "matrix" | "compare";
 export type Density = "comfortable" | "compact";
@@ -21,6 +20,9 @@ export function FilterBar({
   matches,
   filtering,
   canCompare,
+  searchOpen,
+  showViews,
+  showDensity = false,
 }: {
   query: string;
   onQuery: (q: string) => void;
@@ -31,25 +33,26 @@ export function FilterBar({
   matches: number;
   filtering: boolean;
   canCompare: boolean;
+  searchOpen: boolean; // search is hidden until asked for (More menu, or the / key)
+  showViews: boolean; // Table, Matrix and Compare only matter with two or more documents
+  showDensity?: boolean; // off by default; the palette still switches it
 }) {
   const input = useRef<HTMLInputElement>(null);
-  useHotkey("/", (e) => {
-    e.preventDefault();
-    input.current?.focus();
-  });
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="relative min-w-44 flex-1 sm:max-w-72">
+      {searchOpen && <div className="relative min-w-44 flex-1 sm:max-w-72">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" aria-hidden />
         <input
           ref={input}
+          id="search-answers"
           type="search"
           value={query}
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && (onQuery(""), input.current?.blur())}
           placeholder="Search quotes and explanations"
           aria-label="Search quotes and explanations"
+          autoFocus
           className="h-8 w-full border border-line-strong bg-surface pr-14 pl-8 text-sm text-ink placeholder:text-ink-faint [&::-webkit-search-cancel-button]:hidden"
         />
         <span className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">
@@ -61,13 +64,13 @@ export function FilterBar({
             <Kbd>/</Kbd>
           )}
         </span>
-      </div>
+      </div>}
       {(filtering || query.trim()) && (
         <span className="label tabular-nums" aria-live="polite">
           {matches} match{matches === 1 ? "" : "es"}
         </span>
       )}
-      <Tabs
+      {showViews && <Tabs
         label="Results view"
         size="sm"
         className="ml-auto"
@@ -79,8 +82,8 @@ export function FilterBar({
           { value: "matrix", label: <><LayoutGrid className="h-3.5 w-3.5" aria-hidden /> Matrix</> },
           { value: "compare", label: <><Columns2 className="h-3.5 w-3.5" aria-hidden /> Compare</>, disabled: !canCompare },
         ]}
-      />
-      {view === "ledger" && (
+      />}
+      {showDensity && view === "ledger" && (
         <Tabs
           label="Row density"
           size="sm"

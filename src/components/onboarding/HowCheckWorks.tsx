@@ -20,7 +20,7 @@ export function HowCheckWorks() {
 
       <div className="mt-4 grid gap-3 md:grid-cols-[1fr_auto_1fr_auto_1fr] md:items-stretch">
         <Card className="p-4">
-          <p className="text-xs font-medium tracking-wide text-ink-muted uppercase">1. The model answers</p>
+          <p className="text-xs font-medium text-ink-muted">1. The model answers</p>
           <p className="mt-2 text-sm font-medium">How much notice is needed to stop the contract from renewing?</p>
           <div className="mt-3 space-y-2 text-sm">
             <p className="flex gap-2 rounded-md bg-surface-2 p-2">
@@ -37,7 +37,7 @@ export function HowCheckWorks() {
         <Arrow />
 
         <Card className="p-4">
-          <p className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-ink-muted uppercase">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
             <Search className="h-3.5 w-3.5" aria-hidden /> 2. The code searches the document
           </p>
           <div className="mt-2 rounded-md border border-line bg-sheet p-3 font-serif text-[13px] leading-relaxed text-sheet-ink lining-nums">
@@ -51,7 +51,7 @@ export function HowCheckWorks() {
         <Arrow />
 
         <Card className="p-4">
-          <p className="text-xs font-medium tracking-wide text-ink-muted uppercase">3. Kept or thrown out</p>
+          <p className="text-xs font-medium text-ink-muted">3. Kept or thrown out</p>
           <ul className="mt-2 space-y-2 text-sm">
             <li className="flex gap-2 rounded-md border-l-4 border-verified bg-verified-soft p-2">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-verified" aria-hidden />
