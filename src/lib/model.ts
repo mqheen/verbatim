@@ -15,7 +15,7 @@ export interface ModelResult {
 
 export interface ModelClient {
   readonly model: string;
-  review(doc: DocumentText, checklist: Checklist): Promise<ModelResult>;
+  review(doc: DocumentText, checklist: Checklist, signal?: AbortSignal): Promise<ModelResult>;
 }
 
 export const SYSTEM_PROMPT = `You review documents against a checklist. For each checklist item:
@@ -92,17 +92,21 @@ export class AnthropicClient implements ModelClient {
     this.client = new Anthropic();
   }
 
-  async review(doc: DocumentText, checklist: Checklist): Promise<ModelResult> {
-    const response = await this.client.messages.create({
-      model: this.model,
-      max_tokens: 16000,
-      system: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: buildUserPrompt(doc, checklist) }],
-      output_config: {
-        effort: this.effort,
-        format: { type: "json_schema", schema: answerSchema(checklist.items.map((i) => i.id)) },
+  async review(doc: DocumentText, checklist: Checklist, signal?: AbortSignal): Promise<ModelResult> {
+    // The signal lets the page cancel a review, which also stops the request.
+    const response = await this.client.messages.create(
+      {
+        model: this.model,
+        max_tokens: 16000,
+        system: SYSTEM_PROMPT,
+        messages: [{ role: "user", content: buildUserPrompt(doc, checklist) }],
+        output_config: {
+          effort: this.effort,
+          format: { type: "json_schema", schema: answerSchema(checklist.items.map((i) => i.id)) },
+        },
       },
-    });
+      { signal },
+    );
 
     if (response.stop_reason === "max_tokens") {
       throw new Error("The model ran out of output tokens before finishing. Try fewer checklist items.");

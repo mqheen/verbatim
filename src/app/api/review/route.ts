@@ -3,6 +3,7 @@ import { MockClient } from "@/lib/mock";
 import { AnthropicClient, type ModelClient } from "@/lib/model";
 import { pdfToPages } from "@/lib/pdf";
 import { reviewDocument } from "@/lib/review";
+import { encodeEvent, type ReviewEvent } from "@/lib/stages";
 
 // One request reviews one PDF. The page sends files one at a time, so a big
 // batch never hits a single long request timeout.
@@ -54,15 +55,46 @@ export async function POST(req: Request) {
       return Response.json({ error: "Checklist item ids must be unique." }, { status: 400 });
     }
 
-    let pages: string[];
-    try {
-      pages = await pdfToPages(new Uint8Array(await file.arrayBuffer()));
-    } catch {
-      return Response.json({ error: `Could not read "${file.name}" as a PDF.` }, { status: 400 });
-    }
-
-    const review = await reviewDocument({ name: file.name, pages }, parsed.data, getClient());
-    return Response.json({ review, pages, mock: process.env.VERBATIM_MOCK === "1" });
+    // From here the answer is streamed, one JSON event per line, so the page
+    // can show each stage when it really starts. Problems with the request
+    // itself (above) are plain JSON errors with a status code.
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const mock = process.env.VERBATIM_MOCK === "1";
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const enc = new TextEncoder();
+        const send = (e: ReviewEvent) => {
+          try {
+            controller.enqueue(enc.encode(encodeEvent(e)));
+          } catch {
+            // the page went away; nothing to tell
+          }
+        };
+        try {
+          send({ type: "stage", stage: "extracting", mock });
+          let pages: string[];
+          try {
+            pages = await pdfToPages(bytes);
+          } catch {
+            throw new Error(`Could not read "${file.name}" as a PDF.`);
+          }
+          const review = await reviewDocument({ name: file.name, pages }, parsed.data, getClient(), {
+            onStage: (stage) => send({ type: "stage", stage, mock }),
+            signal: req.signal,
+          });
+          send({ type: "done", review, pages, mock });
+        } catch (err) {
+          send({ type: "error", error: err instanceof Error ? err.message : String(err) });
+        } finally {
+          try {
+            controller.close();
+          } catch {
+            // already closed
+          }
+        }
+      },
+    });
+    return new Response(stream, { headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" } });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return Response.json({ error: message }, { status: 500 });

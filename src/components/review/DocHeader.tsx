@@ -1,11 +1,13 @@
 import { FileText } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { countStatuses, countsText } from "@/lib/summary";
+import type { ChecklistItem } from "@/lib/types";
+import { ReplayButton } from "./ReplayPanel";
 import { STATUS_ICON } from "./status";
 import type { FileResult } from "./useReviewSession";
 
 // The row header for one document: name, pages, and a count of each state.
-export function DocHeader({ name, result, compact = false }: { name: string; result: FileResult; compact?: boolean }) {
+export function DocHeader({ name, result, compact = false, items }: { name: string; result: FileResult; compact?: boolean; items?: ChecklistItem[] }) {
   const counts = result.state === "done" ? countStatuses(result.review) : null;
   return (
     <div className="min-w-0">
@@ -26,6 +28,7 @@ export function DocHeader({ name, result, compact = false }: { name: string; res
             <Chip tone="absent" status="not_found" n={counts.not_found} label="not in doc" />
             <Chip tone="thrown" status="unsupported" n={counts.unsupported} label="thrown out" />
           </div>
+          {items && <ReplayButton name={name} review={result.review} pages={result.pages} items={items} />}
         </>
       )}
     </div>

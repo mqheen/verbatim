@@ -10,6 +10,7 @@ export async function reviewDocument(
   doc: DocumentText,
   checklist: Checklist,
   client: ModelClient,
+  opts: { onStage?: (stage: "waiting" | "checking") => void; signal?: AbortSignal } = {},
 ): Promise<DocumentReview> {
   const chars = doc.pages.reduce((n, p) => n + p.trim().length, 0);
   if (chars === 0) {
@@ -20,8 +21,10 @@ export async function reviewDocument(
   }
 
   const started = Date.now();
-  const result = await client.review(doc, checklist);
+  opts.onStage?.("waiting"); // the model is being called now
+  const result = await client.review(doc, checklist, opts.signal);
   const latencyMs = Date.now() - started;
+  opts.onStage?.("checking"); // the model answered, quotes are checked next
 
   return {
     documentName: doc.name,

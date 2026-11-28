@@ -14,7 +14,7 @@ export function ResultsList({ model }: { model: GridModel }) {
     <div className="space-y-4">
       {docs.map(([name, r], row) => (
         <Card key={name} className="p-3">
-          <DocHeader name={name} result={r} compact />
+          <DocHeader name={name} result={r} compact items={model.items} />
           {r.state === "done" ? (
             <ol className="mt-3 space-y-3">
               {cols.map((it, col) => {
@@ -38,7 +38,7 @@ export function ResultsList({ model }: { model: GridModel }) {
             </ol>
           ) : (
             <div className="mt-2">
-              <RunRowStatus result={r} />
+              <RunRowStatus result={r} file={model.fileFor(name)} />
             </div>
           )}
         </Card>

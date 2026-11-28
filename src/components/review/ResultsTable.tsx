@@ -40,7 +40,7 @@ export function ResultsTable({ model, fill = false }: { model: GridModel; fill?:
             {docs.map(([name, r], row) => (
               <tr key={name}>
                 <th scope="row" className="sticky left-0 z-10 border-b border-line bg-surface px-3 py-2.5 text-left align-top text-ink">
-                  <DocHeader name={name} result={r} />
+                  <DocHeader name={name} result={r} items={model.items} />
                 </th>
                 {r.state === "done" ? (
                   cols.map((it, col) => {
@@ -65,7 +65,7 @@ export function ResultsTable({ model, fill = false }: { model: GridModel; fill?:
                   })
                 ) : (
                   <td colSpan={Math.max(cols.length, 1)} className="border-b border-line px-3 py-3 align-top">
-                    <RunRowStatus result={r} />
+                    <RunRowStatus result={r} file={model.fileFor(name)} />
                   </td>
                 )}
               </tr>

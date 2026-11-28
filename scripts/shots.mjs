@@ -63,6 +63,25 @@ const scenarios = {
     await page.getByRole("button", { name: "Zoom in" }).click();
     await page.waitForTimeout(2000);
   },
+  async running(page) {
+    await page.goto(BASE + "/");
+    await page.getByRole("button", { name: "Try a contract" }).first().click();
+    await page.getByText(/working on the document|reading the document/).waitFor({ timeout: 15000 });
+    await page.waitForTimeout(900);
+  },
+  async replay(page) {
+    await scenarios.results(page);
+    await page.getByRole("button", { name: "Replay the quote check" }).first().click();
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await page.waitForTimeout(Number(process.env.REPLAY_WAIT ?? 5500));
+  },
+  async "replay-done"(page) {
+    await scenarios.results(page);
+    await page.getByRole("button", { name: "Replay the quote check" }).first().click();
+    const skip = page.getByRole("button", { name: "Skip to summary" });
+    if (await skip.count()) await skip.click();
+    await page.waitForTimeout(500);
+  },
 };
 
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(scenarios);

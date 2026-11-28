@@ -17,7 +17,21 @@ function words(s: string): string[] {
 export class MockClient implements ModelClient {
   readonly model = "mock";
 
-  async review(doc: DocumentText, checklist: Checklist): Promise<ModelResult> {
+  async review(doc: DocumentText, checklist: Checklist, signal?: AbortSignal): Promise<ModelResult> {
+    // Mock-only test hooks, so the stages are visible and failures can be tried
+    // without an API: a delay (VERBATIM_MOCK_DELAY_MS), and a simulated failure
+    // for any file whose name contains "fail".
+    const delay = Number(process.env.VERBATIM_MOCK_DELAY_MS) || 0;
+    if (delay > 0) {
+      await new Promise<void>((resolve, reject) => {
+        const t = setTimeout(resolve, delay);
+        signal?.addEventListener("abort", () => {
+          clearTimeout(t);
+          reject(new Error("Cancelled."));
+        });
+      });
+    }
+    if (/fail/i.test(doc.name)) throw new Error("Simulated failure (mock mode only).");
     const sentences = doc.pages
       .join("\n")
       .replace(/\s+/g, " ")

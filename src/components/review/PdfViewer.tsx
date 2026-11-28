@@ -25,7 +25,7 @@ const THUMB_WIDTH = 76;
 // One parsed document per File, so switching answers does not re-parse.
 const documents = new WeakMap<File, Promise<PDFDocumentProxy>>();
 
-function loadDocument(file: File): Promise<PDFDocumentProxy> {
+export function loadDocument(file: File): Promise<PDFDocumentProxy> {
   let doc = documents.get(file);
   if (!doc) {
     doc = (async () => {

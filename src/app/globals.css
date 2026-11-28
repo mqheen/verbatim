@@ -203,6 +203,17 @@ body {
 .hl-pulse { animation: pulse-ring 900ms var(--ease-out-quick) 1; }
 .animate-rise-in { animation: rise-in 240ms var(--ease-out-quick) both; }
 
+@keyframes scan {
+  from { transform: translateY(-4px); }
+  to { transform: translateY(calc(var(--scan-height, 80px) - 2px)); }
+}
+/* The scan line only exists when motion is allowed. Without it the pages show
+   still, and the label next to them says the same thing in words. */
+.scan-line { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .scan-line { display: block; animation: scan 1.6s ease-in-out infinite alternate; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -251,4 +262,13 @@ body {
 }
 .pdf-text-layer ::selection {
   background: rgb(0 100 255 / 0.25);
+}
+
+/* The replay spider. Legs wiggle only while it walks, and only if motion is allowed. */
+@keyframes spider-legs {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(5deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spider-walking .spider-legs { animation: spider-legs 180ms ease-in-out infinite alternate; transform-origin: 12px 12px; }
 }

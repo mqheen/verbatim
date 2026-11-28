@@ -22,8 +22,8 @@ export function ResultsSection({ session, fill }: { session: ReviewSession; fill
   const [view, setView] = useState<ResultsView>("table");
 
   const model = useMemo(
-    () => buildGridModel(results, items, filter, query, selected, session.setSelected),
-    [results, items, filter, query, selected, session.setSelected],
+    () => buildGridModel(results, items, filter, query, selected, session.setSelected, session.files),
+    [results, items, filter, query, selected, session.setSelected, session.files],
   );
   const reviews = useMemo(() => Object.values(results).flatMap((r) => (r.state === "done" ? [r.review] : [])), [results]);
   const counts = useMemo(

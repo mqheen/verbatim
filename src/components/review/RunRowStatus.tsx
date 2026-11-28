@@ -1,8 +1,9 @@
-import { AlertCircle, Clock, Loader2 } from "lucide-react";
+import { AlertCircle, Clock } from "lucide-react";
+import { ReadingPanel } from "./ReadingPanel";
 import type { FileResult } from "./useReviewSession";
 
 // What a document row shows while it isn't finished.
-export function RunRowStatus({ result }: { result: FileResult }) {
+export function RunRowStatus({ result, file }: { result: FileResult; file?: File }) {
   if (result.state === "error") {
     return (
       <p className="flex items-start gap-1.5 text-sm text-danger">
@@ -11,13 +12,7 @@ export function RunRowStatus({ result }: { result: FileResult }) {
       </p>
     );
   }
-  if (result.state === "running") {
-    return (
-      <p className="flex items-center gap-1.5 text-sm text-ink-muted">
-        <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden /> Reviewing...
-      </p>
-    );
-  }
+  if (result.state === "running") return <ReadingPanel file={file} stage={result.stage} mock={result.mock} />;
   if (result.state === "waiting") {
     return (
       <p className="flex items-center gap-1.5 text-sm text-ink-muted">

@@ -3,12 +3,15 @@
 import { useMemo, useState } from "react";
 import { cloneTemplate, slug } from "@/lib/checklist-edit";
 import { buildCsv, nothingInDocument } from "@/lib/display";
+import { readReviewStream } from "@/lib/review-client";
 import { summarizeRun } from "@/lib/run-status";
+import type { Stage } from "@/lib/stages";
 import { sampleUrl, type Sample } from "@/lib/samples";
 import type { Checklist, DocumentReview } from "@/lib/types";
 
 export type FileResult =
-  | { state: "waiting" | "running" }
+  | { state: "waiting" }
+  | { state: "running"; stage: Stage; mock: boolean }
   | { state: "done"; review: DocumentReview; pages: string[] }
   | { state: "error"; error: string };
 
@@ -86,15 +89,17 @@ export function useReviewSession() {
 
     // One file at a time, so results fill in as they finish.
     for (const f of files) {
-      setResults((r) => ({ ...r, [f.name]: { state: "running" } }));
+      setResults((r) => ({ ...r, [f.name]: { state: "running", stage: "extracting", mock: false } }));
       try {
         const body = new FormData();
         body.append("file", f);
         body.append("checklist", JSON.stringify(checklist));
         const res = await fetch("/api/review", { method: "POST", body });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
-        setMock(Boolean(data.mock));
+        const data = await readReviewStream(res, (stage, isMock) => {
+          setMock(isMock);
+          setResults((r) => ({ ...r, [f.name]: { state: "running", stage, mock: isMock } }));
+        });
+        setMock(data.mock);
         setResults((r) => ({ ...r, [f.name]: { state: "done", review: data.review, pages: data.pages } }));
       } catch (err) {
         setResults((r) => ({ ...r, [f.name]: { state: "error", error: err instanceof Error ? err.message : String(err) } }));

@@ -5,6 +5,7 @@ import type { FileResult, Selected } from "./useReviewSession";
 // What every results view (table, matrix, list) needs: rows are documents,
 // columns are the visible questions.
 export interface GridModel {
+  items: ChecklistItem[]; // the whole checklist
   docs: [string, FileResult][];
   cols: ChecklistItem[];
   numberOf: (col: number) => number; // the question's number in the full checklist (1-based)
@@ -13,6 +14,7 @@ export interface GridModel {
   isSelected: (row: number, col: number) => boolean;
   open: (row: number, col: number) => void;
   anchor: { row: number; col: number } | null; // first verified cell, for the tip
+  fileFor: (name: string) => File | undefined; // the uploaded file, for the reading state
 }
 
 export function buildGridModel(
@@ -22,6 +24,7 @@ export function buildGridModel(
   query: string,
   selected: Selected | null,
   onSelect: (s: Selected) => void,
+  files: File[] = [],
 ): GridModel {
   const docs = Object.entries(results);
   const reviews = docs.flatMap(([, r]) => (r.state === "done" ? [r.review] : []));
@@ -43,6 +46,7 @@ export function buildGridModel(
       }
 
   return {
+    items,
     docs,
     cols,
     numberOf: (col) => items.findIndex((it) => it.id === cols[col]?.id) + 1,
@@ -51,5 +55,6 @@ export function buildGridModel(
     isSelected: (row, col) => selected?.file === docs[row]?.[0] && selected.itemId === cols[col]?.id,
     open: (row, col) => onSelect({ file: docs[row][0], itemId: cols[col].id }),
     anchor,
+    fileFor: (name) => files.find((f) => f.name === name),
   };
 }
