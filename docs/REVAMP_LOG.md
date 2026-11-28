@@ -86,3 +86,12 @@ Screenshots: working shots go to `docs/screenshots/work/` (gitignored). A few fi
 - **New pure modules:** `storage.ts` (safe localStorage and sessionStorage) and `checklist-edit.ts` (slug and cloneTemplate, moved out of the component), each with tests.
 - **Tooling:** `@playwright/test` (dev dependency), `scripts/with-mock-server.sh` (one mock server, API key forced empty, always stopped), and `scripts/shots.mjs` (screenshots of the real flow).
 - **Looked at:** home and detail at 1440px, light and dark. The PDF highlight lands exactly on the quote in a real browser, which also confirms the Feature 3 positioning.
+
+### Phase 2: First impression and onboarding (done)
+
+- **Hero:** a serif headline, one paragraph on the rule, and three steps with icons (Upload, Ask, Get verified quotes).
+- **Two clicks to real results:** the hero's "Try a contract" and "Try a privacy policy" buttons load the sample, switch to the matching checklist, and start the review immediately. Clicking a cell is the second click. I chose this over "load, then press Review" because the brief asks for real results in two clicks. The smaller buttons in the Documents panel still exist and also run immediately (same session action).
+- **"How the quote check works":** a three-panel example (the model answers, the code searches, kept or thrown out) using real wording from the sample contract, labeled as an example. It links to `/how-it-works`, which arrives in Phase 9.
+- **First-time hint:** a callout with an arrow, fixed to the viewport and following the first verified cell. It disappears on the first cell click or on close, and the dismissal is remembered (storage wrapped). It only shows while that cell is on screen. **Help menu:** keyboard shortcuts, "Show tips again", and a link to the explainer. The menu supports arrow keys and Esc.
+- **Shortcuts dialog** on `?` (native dialog). The list lives in `src/lib/shortcuts.ts`, and only working shortcuts are listed. Global shortcuts never fire while typing, which is tested.
+- **Decision:** the sample banner says "fictional sample document" so nobody thinks it's a real contract.

@@ -3,6 +3,16 @@ import type { ReviewSession } from "./useReviewSession";
 
 export function ResultsTable({ session }: { session: ReviewSession }) {
   const { items, results, selected } = session;
+  // The first verified cell, for the first-time tip.
+  let anchor: string | null = null;
+  for (const [name, r] of Object.entries(results)) {
+    if (r.state !== "done") continue;
+    const a = items.map((it) => r.review.answers.find((x) => x.itemId === it.id)).find((x) => x?.status === "found");
+    if (a) {
+      anchor = `${name}:${a.itemId}`;
+      break;
+    }
+  }
   return (
     <div className="overflow-x-auto rounded-lg border border-line bg-surface">
       <table className="w-full border-collapse text-sm">
@@ -35,7 +45,12 @@ export function ResultsTable({ session }: { session: ReviewSession }) {
                   const isSel = selected?.file === name && selected.itemId === it.id;
                   return (
                     <td key={it.id} className="p-1 align-top">
-                      <AnswerCell answer={a} selected={isSel} onClick={() => session.setSelected({ file: name, itemId: it.id })} />
+                      <AnswerCell
+                        answer={a}
+                        selected={isSel}
+                        hintAnchor={anchor === `${name}:${it.id}`}
+                        onClick={() => session.setSelected({ file: name, itemId: it.id })}
+                      />
                     </td>
                   );
                 })

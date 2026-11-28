@@ -19,15 +19,12 @@ const scenarios = {
   async results(page) {
     await page.goto(BASE + "/");
     await page.getByRole("button", { name: "Try a contract" }).first().click();
-    await page.getByRole("button", { name: /^Review 1 document/ }).first().click();
-    await page.getByText(/verified/i).first().waitFor({ timeout: 30000 });
-    await page.waitForTimeout(400);
+    await page.locator("[data-cell-status=found]").first().waitFor({ timeout: 30000 });
+    await page.waitForTimeout(800);
   },
   async detail(page) {
     await scenarios.results(page);
-    const cell = page.locator("[data-cell-status=found]").first();
-    if (await cell.count()) await cell.click();
-    else await page.getByRole("button", { name: /p\. \d/ }).first().click();
+    await page.locator("[data-cell-status=found]").first().click();
     await page.waitForTimeout(2500);
   },
 };

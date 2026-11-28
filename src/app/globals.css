@@ -39,6 +39,7 @@
   --focus: #2457c5;
 
   --sheet: #ffffff; /* rendered PDF pages are white paper in both themes */
+  --sheet-ink: #2a2620; /* text drawn on a sheet */
   --primary: #1f1b16; /* primary button: ink on paper */
   --primary-ink: #fffdf8;
 
@@ -136,6 +137,7 @@
   --color-danger-soft: var(--danger-soft);
   --color-focus: var(--focus);
   --color-sheet: var(--sheet);
+  --color-sheet-ink: var(--sheet-ink);
   --color-primary: var(--primary);
   --color-primary-ink: var(--primary-ink);
 

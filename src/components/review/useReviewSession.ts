@@ -51,17 +51,19 @@ export function useReviewSession() {
 
   // Load one sample PDF and switch to the checklist that fits it. Clears old
   // results, since they were for a different document and checklist.
-  async function loadSample(sample: Sample) {
+  async function loadSample(sample: Sample, opts: { run?: boolean } = {}) {
     setLoadingSample(sample.file);
     setSampleError(null);
     try {
       const res = await fetch(sampleUrl(sample));
       if (!res.ok) throw new Error(`Could not load ${sample.file} (${res.status}).`);
       const file = new File([await res.blob()], sample.file, { type: "application/pdf" });
-      setChecklist(cloneTemplate(sample.template));
+      const next = cloneTemplate(sample.template);
+      setChecklist(next);
       setFiles([file]);
       setResults({});
       setSelected(null);
+      if (opts.run) void runWith([file], next);
     } catch (err) {
       setSampleError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -69,8 +71,12 @@ export function useReviewSession() {
     }
   }
 
-  async function run() {
-    if (files.length === 0 || items.length === 0) return;
+  function run() {
+    return runWith(files, checklist);
+  }
+
+  async function runWith(files: File[], checklist: Checklist) {
+    if (files.length === 0 || checklist.items.length === 0) return;
     setRunning(true);
     setSelected(null);
     const fresh: Record<string, FileResult> = {};
@@ -149,7 +155,7 @@ export function useReviewSession() {
     results,
     running,
     selected,
-    setSelected,
+    setSelected: (s: Selected | null) => setSelected(s),
     mock,
     loadingSample,
     sampleError,
