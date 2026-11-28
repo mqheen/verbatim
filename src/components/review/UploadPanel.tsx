@@ -70,7 +70,7 @@ export function UploadPanel({ session }: { session: ReviewSession }) {
       <label className="mt-3 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line-strong bg-paper px-4 py-8 text-center text-sm text-ink-muted transition-colors hover:bg-surface-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus">
         <Upload className="h-5 w-5" aria-hidden />
         <span>{dragging ? "Drop to add" : "Drop PDFs here, or choose files"}</span>
-        <span className="text-xs">Text-based PDFs, up to 20 MB each</span>
+        <span className="text-xs">Text-based PDFs, up to {session.limits.maxFileMb} MB and {session.limits.maxPages} pages each</span>
         {auth.configured && <span className="text-xs">Kept for {retentionText(session.retentionDays)}, then deleted. Your documents are visible only to you.</span>}
         <input
           type="file"
@@ -112,6 +112,14 @@ export function UploadPanel({ session }: { session: ReviewSession }) {
           })}
         </ul>
       )}
+      {files.flatMap((f) => {
+        const i = inspections[f.name];
+        return i?.state === "ok" && i.pageCount > session.limits.maxPages ? [`${f.name} has ${i.pageCount} pages. The limit is ${session.limits.maxPages}, so it will be refused.`] : [];
+      }).map((m) => (
+        <p key={m} className="mt-2 text-xs text-danger">
+          {m}
+        </p>
+      ))}
       {files.some((f) => inspections[f.name]?.state === "error") && (
         <p className="mt-2 text-xs text-danger">One file could not be read as a PDF. Reviewing it will fail, but the others will still run.</p>
       )}

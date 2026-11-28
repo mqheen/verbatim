@@ -8,6 +8,8 @@ import { parseChecklist } from "@/lib/checklist-io";
 import { MockClient } from "@/lib/mock";
 import { AnthropicClient, type ModelClient } from "@/lib/model";
 import { pdfToPages } from "@/lib/pdf";
+import { checkDocument, claimMessage, limitsFromEnv } from "@/lib/limits";
+import { failUsage, finishUsage, linkUsage, claimSlot, releaseUsage } from "@/lib/quota";
 import { clientIp, isDemo, limitConfig, limitMessage, RateLimiter } from "@/lib/ratelimit";
 import { expiryFor, retentionDays } from "@/lib/retention";
 import { reviewDocument } from "@/lib/review";
@@ -21,13 +23,15 @@ import { authConfigured } from "@/lib/supabase/config";
 // batch never hits a single long request timeout.
 export const maxDuration = 300;
 
-const MAX_FILE_BYTES = 20 * 1024 * 1024;
-
 // Only used for signed-out sample reviews and in demo mode. In memory, so see the limits
 // described in ratelimit.ts.
 let limiter: RateLimiter | undefined;
 
 const Uuid = z.string().uuid();
+
+// A refusal because of a limit (page count, scan, daily quota). It is shown as is, and the
+// document is not saved as a failure.
+class LimitError extends Error {}
 
 function getClient(): ModelClient {
   if (process.env.VERBATIM_MOCK === "1") return new MockClient();
@@ -83,7 +87,8 @@ export async function POST(req: Request) {
       source = { kind: "saved", fileName: data.file_name, pages: data.pages as string[], pageCount: data.page_count, documentId, reviewId: data.review_id };
     } else {
       if (!(upload instanceof File)) return json({ error: "No file uploaded." }, 400);
-      if (upload.size > MAX_FILE_BYTES) return json({ error: "File is larger than 20 MB." }, 400);
+      const tooBig = checkDocument({ sizeBytes: upload.size }, limitsFromEnv(process.env));
+      if (!tooBig.ok) return json({ error: tooBig.message, code: tooBig.reason }, 400);
       let reviewId: string | null = null;
       const rid = form.get("reviewId");
       if (typeof rid === "string" && rid !== "") {
@@ -133,6 +138,9 @@ export async function POST(req: Request) {
         };
         // The review this document belongs to, once it is known (signed-in uploads).
         let reviewId: string | null = source.kind === "upload" ? source.reviewId : source.kind === "saved" ? source.reviewId : null;
+        // The reservation in the usage table (see below), once there is one, and whether the model was reached.
+        let usageId: string | null = null;
+        let modelReached = false;
         try {
           send({ type: "stage", stage: "extracting", mock });
           let pages: string[];
@@ -146,25 +154,56 @@ export async function POST(req: Request) {
               throw new Error(`Could not read "${source.fileName}" as a PDF.`);
             }
           }
-          const review = await reviewDocument({ name: source.fileName, pages }, parsed.checklist, getClient(), {
-            onStage: (stage) => send({ type: "stage", stage, mock }),
+          // Checks that cost nothing: page count, and that there is text to read at all.
+          const limits = limitsFromEnv(process.env);
+          if (source.kind !== "sample") {
+            const ok = checkDocument({ sizeBytes: source.kind === "upload" ? source.bytes.byteLength : 0, pages }, limits);
+            if (!ok.ok) throw new LimitError(ok.message);
+          }
+
+          // The daily limits, checked and recorded in one atomic step in the database BEFORE the
+          // model is called, so two requests arriving together cannot both slip under a limit.
+          const client = getClient();
+          if (authConfigured()) {
+            const claim = await claimSlot(account?.userId ?? null, client.model, limits);
+            if (!claim.ok) throw new LimitError(claimMessage(claim, new Date()));
+            usageId = claim.usage_id;
+          }
+
+          const review = await reviewDocument({ name: source.fileName, pages }, parsed.checklist, client, {
+            onStage: (stage) => {
+              if (stage === "waiting") modelReached = true;
+              send({ type: "stage", stage, mock });
+            },
             signal: req.signal,
           });
+          if (usageId) await finishUsage(usageId, review.usage);
 
           let documentId: string | undefined;
           if (account && source.kind === "upload") {
             reviewId ??= await createReview(account.userId, defaultTitle([source.fileName]), parsed.checklist);
             documentId = await saveDocument({ userId: account.userId, reviewId, fileName: source.fileName, bytes: source.bytes, pages, review, expiresAt });
+            if (usageId) await linkUsage(usageId, documentId);
           } else if (account && source.kind === "saved") {
             await saveAnswers(account.userId, source.documentId, review, pages);
             await addQuestionsToReview(account.userId, source.reviewId, parsed.checklist.items);
             documentId = source.documentId;
+            if (usageId) await linkUsage(usageId, documentId);
           }
           send({ type: "done", review, pages, mock, documentId });
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
+          // A call that failed before reaching the model costs nothing and is released. One that
+          // reached the model still counts, because the request was made.
+          if (usageId) {
+            try {
+              await (modelReached ? failUsage(usageId) : releaseUsage(usageId));
+            } catch {
+              // best effort
+            }
+          }
           // A signed-in upload that fails is kept in the review as a failed document, so it can be retried.
-          if (account && source.kind === "upload") {
+          if (account && source.kind === "upload" && !(err instanceof LimitError)) {
             try {
               reviewId ??= await createReview(account.userId, defaultTitle([source.fileName]), parsed.checklist);
               await saveFailedDocument({ userId: account.userId, reviewId, fileName: source.fileName, sizeBytes: source.bytes.byteLength, error: message, expiresAt });

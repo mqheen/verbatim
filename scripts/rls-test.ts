@@ -181,6 +181,18 @@ async function main() {
     const refused = results.find((r) => r.data?.ok === false);
     check("a refused claim says which limit and when it resets", refused?.data?.reason === "user_daily" && !!refused?.data?.resets_at);
 
+    // --- the global daily cap counts paid calls only, and is exact ---
+    const day = new Date().toISOString().slice(0, 10);
+    const paidNow = (await admin.from("usage").select("*", { count: "exact", head: true }).eq("day", day).neq("model", "mock")).count ?? 0;
+    const capped = await admin.rpc("claim_review_slot", { p_user: null, p_model: "rls-test-model", p_user_daily: null, p_global_daily: 0 });
+    check("a global cap of 0 refuses a paid call", capped.data?.ok === false && capped.data?.reason === "global_daily");
+    const g1 = await admin.rpc("claim_review_slot", { p_user: null, p_model: "rls-test-model", p_user_daily: null, p_global_daily: paidNow + 1 });
+    const g2 = await admin.rpc("claim_review_slot", { p_user: null, p_model: "rls-test-model", p_user_daily: null, p_global_daily: paidNow + 1 });
+    check("the global cap lets exactly the remaining calls through", g1.data?.ok === true && g2.data?.ok === false && g2.data?.reason === "global_daily", JSON.stringify([g1.data, g2.data]));
+    const mockThrough = await admin.rpc("claim_review_slot", { p_user: null, p_model: "mock", p_user_daily: null, p_global_daily: 0 });
+    check("a mock call does not count toward the global cap", mockThrough.data?.ok === true);
+    await admin.from("usage").delete().in("model", ["rls-test-model", "mock"]).is("user_id", null);
+
     // --- deleting a user removes their data ---
     const gone = await admin.auth.admin.deleteUser(a.id);
     created.splice(created.indexOf(a.id), 1);

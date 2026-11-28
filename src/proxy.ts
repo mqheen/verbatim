@@ -25,6 +25,10 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
+// Not run for the two upload routes. With a proxy in front of a route, Next.js copies the request
+// body into memory and stops at 10 MB, which would cut an upload of up to 20 MB short. Those
+// routes read the session themselves (getClaims on the cookie), and every page load that does
+// pass through here keeps the session fresh.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|api/review|api/inspect|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };

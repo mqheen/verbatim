@@ -67,6 +67,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
   // Runtime settings from /api/config (see that route for why they are fetched).
   const [demo, setDemo] = useState(false);
   const [retentionDays, setRetentionDays] = useState(30);
+  const [limits, setLimits] = useState({ docsPerDay: 10, maxPages: 60, maxFileMb: 20 }); // shown to the user; the server enforces them
   const demoRef = useRef(false);
   // Signed out (with accounts set up) works like demo mode: only the samples can be reviewed, by name.
   const auth = useAuth();
@@ -80,6 +81,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
         demoRef.current = Boolean(c.demo);
         setDemo(Boolean(c.demo));
         if (typeof c.retentionDays === "number") setRetentionDays(c.retentionDays);
+        if (c.limits) setLimits(c.limits);
         if (c.mock) setMock(true);
       })
       .catch(() => {})
@@ -388,7 +390,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
 
   // Add chosen or dropped files. Anything refused is explained in a toast.
   function addFiles(incoming: File[]) {
-    const { accepted, rejected } = validateFiles(files, incoming);
+    const { accepted, rejected } = validateFiles(files, incoming, limits.maxFileMb * 1024 * 1024);
     if (rejected.length > 0) {
       toast({
         title: rejected.length === 1 ? `Could not add ${rejected[0].name}` : `Could not add ${rejected.length} files`,
@@ -674,6 +676,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
     clearSession,
     runLive,
     retentionDays,
+    limits,
   };
 }
 
