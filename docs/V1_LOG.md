@@ -51,7 +51,7 @@ Storage: a private bucket `pdfs`, 20 MB limit, PDF mime type only, paths `{user_
 
 ### Limits (Phase 4)
 
-The decision is a pure TypeScript function (`decideLimits`), tested. The atomic part is SQL: `claim_review_slot` takes a per-user advisory lock, counts the user's documents for the UTC day and the global calls for the day, and inserts a `usage` row in state `reserved` in the same transaction, so two simultaneous requests cannot both slip under a limit. A call that fails before the model is reached is released; one that reached the model is counted. Variables: documents per user per day (default 10), pages per document (60), file size (20 MB), global model calls per day.
+The decision is a pure TypeScript function (`decideLimits`), tested. The atomic part is SQL: `claim_review_slot` takes a per-user advisory lock, counts the user's documents for the UTC day and the global calls for the day, and inserts a `usage` row in state `reserved` in the same transaction, so two simultaneous requests cannot both slip under a limit. A call that fails before the model is reached is released; one that reached the model is counted. Variables: documents per user per day (default 10), pages per document (60), file size (20 MB), global model calls per day (default 16, see Budget below).
 
 ### Routes
 
@@ -89,6 +89,10 @@ Every route handler validates input with zod, checks authentication, and checks 
 ### Phase checklist
 
 0 Plan and setup guide (this entry) · 1 Database and storage · 2 Sign-in · 3 Saved reviews and history · 4 Limits · 5 Files and retention · 6 Checklists and sharing · 7 Privacy and account controls · 8 Owner dashboard · 9 Hardening · 10 Tests · 11 Deploy and docs.
+
+### Budget
+
+The project's API budget is $30: $15 eval, $10 live website, $5 development (`CLAUDE.md`, ledger in `docs/BUDGET.md`). The live site's default global cap is **16 model calls a day**, which is about $4.94 a month if every call is used, at the measured cost of the two saved sample runs ($0.0118 and $0.0088, so about $0.0103 each). That keeps a month near $5 and fits two months inside the live bucket. A test (`tests/budget.test.ts`) recomputes this from the saved results and fails if the default drifts away from $5 a month. Real documents are longer than the samples, so the page limit (60) and the per-user limit also protect the budget. Unused-cap days cost nothing.
 
 ## Progress
 

@@ -6,8 +6,12 @@
 //   npm run eval -- --file eval/data/test.json --limit 25 --model claude-sonnet-5-5 --effort medium
 //   npm run eval -- --mock --file eval/fixtures/cuad-mini.json   (dry run, no API calls)
 //
+//   npm run eval -- --limit 25 --max-cost 2.50   (stops before a contract that would pass $2.50)
+//
 // Real runs call the Claude API and cost money. The script prints the actual
-// cost at the end.
+// cost at the end. --max-cost stops the run before the next contract once the
+// total so far plus that contract's estimated cost would pass the cap, and lists
+// what was skipped (see eval/budget.ts).
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,6 +22,7 @@ import { buildEvalSummary } from "../src/lib/eval-summary";
 import { reviewDocument } from "../src/lib/review";
 import { getTemplate } from "../src/lib/templates";
 import type { Checklist } from "../src/lib/types";
+import { BudgetTracker, parseMaxCost, skippedMessage } from "./budget";
 import { parseCuad, quoteMatchesGold, score, type CellResult } from "./cuad";
 
 try {
@@ -35,6 +40,7 @@ const { values: args } = parseArgs({
     model: { type: "string" },
     effort: { type: "string" },
     mock: { type: "boolean", default: false },
+    "max-cost": { type: "string" },
   },
 });
 
@@ -66,18 +72,37 @@ async function main() {
     ? new MockClient()
     : new AnthropicClient(args.model, args.effort as "low" | "medium" | "high" | undefined);
 
+  // The spending cap. A mock run costs nothing, so it is never limited.
+  const cap = parseMaxCost(args["max-cost"]);
+  const tracker = cap !== null && !args.mock ? new BudgetTracker(client.model, cap) : null;
+  if (tracker && tracker.estimate(1000) === null) {
+    console.error(`--max-cost cannot be enforced: ${client.model} has no price in src/lib/pricing.ts. Add it there first.`);
+    process.exit(1);
+  }
+
   console.log(`Model: ${client.model}${args.mock ? " (MOCK, numbers are meaningless)" : ""}`);
+  if (tracker) console.log(`Spending cap: $${cap!.toFixed(2)} (--max-cost)`);
   console.log(`Contracts: ${picked.length} (offset ${offset}; ${skippedLong} skipped as longer than ${maxChars} chars)`);
   console.log(`Questions per contract: ${checklist.items.length}\n`);
 
   const cells: CellResult[] = [];
   const perDoc: { title: string; inputTokens: number; outputTokens: number; costUsd: number | null; latencyMs: number; error?: string }[] = [];
 
+  let skipped: string[] = [];
   for (const [i, contract] of picked.entries()) {
+    if (tracker) {
+      const next = tracker.canStart(contract.text.length);
+      if (!next.ok) {
+        skipped = picked.slice(i).map((c) => c.title);
+        console.log("\n" + skippedMessage(skipped, tracker.spentUsd, next.estimateUsd ?? 0, tracker.capUsd) + "\n");
+        break;
+      }
+    }
     process.stdout.write(`[${i + 1}/${picked.length}] ${contract.title.slice(0, 60)} ... `);
     try {
       const review = await reviewDocument({ name: contract.title, pages: [contract.text] }, checklist, client);
       perDoc.push({ title: contract.title, ...review.usage });
+      tracker?.record(contract.text.length, review.usage);
       for (const item of checklist.items) {
         const gold = contract.labels.get(item.cuadCategory!.toLowerCase()) ?? [];
         const a = review.answers.find((x) => x.itemId === item.id)!;
@@ -119,6 +144,7 @@ async function main() {
   console.log(`Quotes kept: ${overall.quotesKept}, dropped as not in contract: ${overall.quotesDropped}`);
   console.log(`Answers thrown out (no real quote): ${overall.unsupportedAnswers}`);
   console.log(`Failed contracts: ${perDoc.length - ok.length}`);
+  if (skipped.length > 0) console.log(`Skipped by --max-cost: ${skipped.length}`);
   console.log(`Cost: ${totalCost === null ? "n/a (model not in pricing.ts)" : `$${totalCost.toFixed(4)} total, $${(totalCost / Math.max(ok.length, 1)).toFixed(4)} per contract`}`);
   console.log(`Average latency per contract: ${(avgLatency / 1000).toFixed(1)}s`);
 
@@ -130,7 +156,7 @@ async function main() {
   const outPath = join("eval/results", `${stamp}-${client.model}.json`);
   writeFileSync(
     outPath,
-    JSON.stringify({ args, model: client.model, contracts: picked.length, overall, byCategory, totalCost, avgLatencyMs: avgLatency, perDoc, cells }, null, 2),
+    JSON.stringify({ args, model: client.model, contracts: picked.length, skippedByMaxCost: skipped, overall, byCategory, totalCost, avgLatencyMs: avgLatency, perDoc, cells }, null, 2),
   );
   console.log(`\nFull results saved to ${outPath}`);
 
