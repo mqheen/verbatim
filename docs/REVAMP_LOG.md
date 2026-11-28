@@ -198,3 +198,76 @@ Screenshots: working shots go to `docs/screenshots/work/` (gitignored). A few fi
 - **Build:** `npm run build` succeeds with no warnings.
 - **Keyboard:** Tab order, Enter and Esc work through the main flow. The left and right arrow keys step through answers only while focus is inside the viewer (noted in Phase 5).
 - **Check:** the e2e tests need Chromium (`npx playwright install chromium` if it is missing) and take about 20 seconds.
+
+### Phase 12: Docs (done)
+
+- **README:** a short pitch, three screenshots (results with the viewer, the replay, the phone layout, all in `docs/screenshots/`), what you can do, how to run, tests, and how demo mode works. It links to `/how-it-works` and `docs/HOW_IT_WORKS.md`.
+- **`docs/HOW_IT_WORKS.md`:** updated file table, a new "How the app is put together" section (streamed stages, cancel, the viewer, the replay's sequencing, the scheduler, the checklist schema, demo mode), and new interview questions.
+- **Screenshots:** the dev-only Next badge is hidden in the screenshot script so the committed ones are clean.
+
+---
+
+# Final summary
+
+## What is done
+
+| Phase | Status |
+| --- | --- |
+| 1 Foundations | Done (earlier) |
+| 2 First impression and onboarding | Done (earlier) |
+| 3 Workspace layout | Done (earlier) |
+| 4 Results table and answer cells | Done (earlier) |
+| 5 Document viewer | Done: multi-page viewer, thumbnails, zoom, numbered highlights, two-way linking, Previous and Next |
+| 6 Verification replay | Done: real streamed stages, reading state, the spider replay |
+| 7 Checklists | Done: gallery, editor, save, import, export, share link, mismatch hint |
+| 8 Running and exporting | Done: drag and drop, two at a time, cancel, retry, cost breakdown, CSV, JSON, printable report |
+| 9 Showcase pages | Done: `/how-it-works`, `/eval` (empty state until a real run is committed) |
+| 10 Safe demo mode | Done: samples only, rate limit, daily cap, banner, docs |
+| 11 Quality pass | Done: Playwright smoke tests, error and not-found pages, viewport sweep, build |
+| 12 Docs | Done |
+
+## What is skipped or partial
+
+- **Optional extras** (prompt change for whole-sentence quotes, side-by-side comparison, "copy as citation"): not started. The prompt change would alter eval results, so I left it for you to decide.
+- **Results are keyed by file name**, not an id. Two files with the same name can't be added (the second is refused with a message).
+- **Replay detail:** a quote that wraps over several lines is highlighted on its first line only, and within one question verified quotes are shown before dropped ones, because a review doesn't store the model's original order.
+- **Left and right arrow keys** step through answers only while focus is in the viewer, so the results grid's own arrow keys keep working.
+- **No real eval has been run** (it costs money, so I did not run one). `/eval` shows its empty state. I ran only the free `--mock` dry run, which writes no summary.
+- **Nothing was deployed.** Demo mode is tested with curl and the browser against the mock model only.
+
+## Rules I kept to
+
+- `src/lib/verify.ts` and `eval/cuad.ts` are unchanged from `main`. `eval/run-cuad.ts` only gained code that writes the summary file from the existing `score()` result.
+- No real Claude calls anywhere: every server I started had `VERBATIM_MOCK=1` and an empty `ANTHROPIC_API_KEY`.
+- No em dashes in the app, README, docs or templates (grepped). No co-author lines in any commit.
+- One dev server at a time, and each was stopped. Tests, lint, typecheck and build pass.
+
+## New dependencies
+
+- `lucide-react`: the icon set used across the interface (added in Phase 1).
+- `@playwright/test` (dev only): screenshots for reviewing the design, and the `npm run test:e2e` smoke tests.
+
+No others. Drag to reorder, popovers, the chart, and the replay are plain code and CSS.
+
+## What to click through in the browser
+
+Run `npm run dev` with `VERBATIM_MOCK=1` in `.env.local` (no key needed).
+
+1. **Landing:** the hero, "Try a contract". Results should appear within a second or two. Check the first-time hint arrow, then click an answer.
+2. **Viewer:** the quote is highlighted on the page with a numbered marker. Click another highlight (selects that answer in the table), Next and Previous, the "Skip Not in document" box, zoom and Fit, a thumbnail, and "Extracted text". Click a thrown-out cell: its quote is crossed out under the viewer and no explanation is shown. Esc closes the viewer.
+3. **While it runs:** set `VERBATIM_MOCK_DELAY_MS=5000` in `.env.local` and run again. You should see real PDF pages with a scan line, and the stages advancing. Turn on reduced motion in your OS: the scan line goes away.
+4. **Replay:** "Replay the quote check" under a document name. Play, Pause, 1x and 2x, Skip to summary, Replay again.
+5. **Checklists:** Templates (cards with counts), edit a question, drag the grip (or focus it and use the arrow keys), add guidance, delete one and press Undo in the toast, add questions until the limit message appears. Save, reload, reopen Templates. Export, then Import the same file. Share link, open it in a private window.
+6. **Batch:** drop several PDFs (a file with "fail" in its name simulates a failure in mock mode). Two review at a time. Cancel one, Retry the failed one, and open the cost breakdown from the header.
+7. **Exports:** Export menu: CSV, JSON, and Printable report (use the print preview and look for the "Not legal advice" note and the date).
+8. **Mismatch hint:** choose the privacy sample file while the Contracts checklist is selected.
+9. **Pages:** `/how-it-works` and `/eval` (empty state), in light and dark, and on a narrow window. Try a wrong address for the not-found page.
+10. **Demo mode:** set `VERBATIM_DEMO=1` and `VERBATIM_RATE_PER_IP=2`, restart. The banner shows, uploads are off, samples work, and the third review gives a friendly limit message.
+11. **Keyboard:** Tab through the main flow, `?` for shortcuts, `/` to search, Esc to close things.
+
+## Decisions for you
+
+- **Run the real eval?** One run (`npm run eval -- --limit 10`) costs money and fills `/eval`. It is the single most useful thing for the recruiter audience.
+- **Quote prompt change** (whole sentences or clauses): would change eval numbers, so decide before running the eval.
+- **Demo limits:** the defaults (6 per visitor per hour, 100 per day) are guesses. Also set a spend limit in the Anthropic console before deploying.
+- **Key results by file id** if you expect users to upload same-named files from different folders.

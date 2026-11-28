@@ -154,6 +154,8 @@ try {
         page.on("pageerror", (e) => console.error(`[${name} ${width} ${theme}] page error:`, e.message));
         try {
           await scenarios[name](page);
+          await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" }); // the dev-only badge
+          await page.waitForTimeout(Number(process.env.SETTLE_MS ?? 0)); // lets toasts go away
           const file = `${OUT}/${name}${process.env.TAG ? "-" + process.env.TAG : ""}-${width}-${theme}.png`;
           await page.screenshot({ path: file, fullPage: process.env.FULL !== "0" });
           console.log("saved", file);

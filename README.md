@@ -6,6 +6,24 @@ Works for any kind of document. It ships with checklists for contracts, privacy 
 
 **Not legal advice.** Always read the quoted passage yourself.
 
+![Results beside the document viewer, with the answer's quote highlighted in the PDF](docs/screenshots/detail-readme-1440-light.png)
+
+## What you can do
+
+- **Review in one click.** "Try a contract" or "Try a privacy policy" runs a real review of a sample and shows the results.
+- **See why every answer is trusted.** Click an answer to see its quote highlighted in the PDF, with all the other verified quotes numbered by question. Step through with Previous and Next.
+- **Watch the quote check.** "Replay the quote check" shows a small spider walk to where each quote was found, and search the whole document for each quote that wasn't there. It plays back the real result, not a script.
+- **Use your own checklist.** Start from a template, edit, reorder, add guidance, save it on your device, import or export it as JSON, or share it as a link.
+- **Run a batch.** Drop several PDFs, two are reviewed at a time, with cancel and retry per document, and a cost breakdown.
+- **Take the results with you.** CSV, JSON, or a printable report.
+- **Check the numbers.** The [`/eval`](src/app/eval/page.tsx) page shows results against labeled contracts, or says honestly that none have been run.
+
+| The quote check, replayed | On a phone |
+| --- | --- |
+| ![The replay: a spider at the line where a quote was found](docs/screenshots/replay-readme-1440-dark.png) | ![The results as a stacked list on a narrow screen](docs/screenshots/results-readme-390-light.png) |
+
+The in-app explainer is at `/how-it-works`, and [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md) has the architecture and the decisions behind it.
+
 ## How it works
 
 1. The PDF is turned into text, one string per page.
@@ -45,6 +63,16 @@ npm run dev
 Open http://localhost:3000 and try the PDFs in `samples/` (fictional documents made for the demo).
 
 To try the interface without an API key, set `VERBATIM_MOCK=1` in `.env.local`. Mock answers come from a keyword matcher, not Claude, and one is invented on purpose so you can see the check reject it.
+
+## Tests
+
+```bash
+npm test           # unit tests, no API key needed
+npm run test:e2e   # browser smoke tests in mock mode (starts and stops its own server)
+npm run lint && npm run typecheck
+```
+
+The end-to-end tests run against the fake model, so they never call Claude. They need Chromium (`npx playwright install chromium`).
 
 ## Deploying a public demo
 
