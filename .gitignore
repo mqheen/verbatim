@@ -51,3 +51,4 @@ next-env.d.ts
 /docs/screenshots/work/
 /test-results/
 /playwright-report/
+.claude/settings.local.json

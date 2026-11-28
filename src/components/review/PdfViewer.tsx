@@ -343,6 +343,7 @@ export default function PdfViewer({
   labels,
   onSelectItem,
   onFail,
+  bare = false,
 }: {
   file: File;
   pages: string[];
@@ -352,6 +353,7 @@ export default function PdfViewer({
   labels: Record<string, string>; // itemId to question text
   onSelectItem: (itemId: string) => void;
   onFail: (message: string) => void;
+  bare?: boolean; // no toolbar or thumbnail rail (design prototypes)
 }) {
   const reduced = useReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -483,8 +485,8 @@ export default function PdfViewer({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col rounded-md border border-line bg-surface-2">
-      <div className="flex items-center gap-1 border-b border-line px-2 py-1 text-xs text-ink-muted">
+    <div className={cn("flex h-full min-h-0 flex-col bg-surface-2", !bare && "rounded-md border border-line")}>
+      <div className={cn("flex items-center gap-1 border-b border-line px-2 py-1 text-xs text-ink-muted", bare && "hidden")}>
         <span className="tabular-nums">
           Page {current} of {sizes.length}
         </span>
@@ -503,12 +505,12 @@ export default function PdfViewer({
         </Button>
       </div>
       <div className="flex min-h-0 flex-1">
-        <div ref={railRef} className="hidden w-24 shrink-0 flex-col gap-1 overflow-y-auto border-r border-line py-2 sm:flex" aria-label="Page thumbnails">
+        <div ref={railRef} className={cn("hidden w-24 shrink-0 flex-col gap-1 overflow-y-auto border-r border-line py-2", !bare && "sm:flex")} aria-label="Page thumbnails">
           {sizes.map(([w, h], i) => (
             <Thumb key={i} pdf={pdf} pageNumber={i + 1} aspect={h / w} count={counts.get(i + 1) ?? 0} current={current === i + 1} rootRef={railRef} onClick={() => goToPage(i + 1)} />
           ))}
         </div>
-        <div ref={scrollRef} onScroll={onScroll} className="min-w-0 flex-1 overflow-auto p-3" tabIndex={0} aria-label="Document pages">
+        <div ref={scrollRef} data-pdf-scroll onScroll={onScroll} className="min-w-0 flex-1 overflow-auto p-3" tabIndex={0} aria-label="Document pages">
           <div className="w-max min-w-full">
             {sizes.map(([w, h], i) => (
               <PageView
