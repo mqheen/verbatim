@@ -7,7 +7,7 @@ import type { DocumentReview } from "./types";
 export async function readReviewStream(
   res: Response,
   onStage: (stage: Stage, mock: boolean) => void,
-): Promise<{ review: DocumentReview; pages: string[]; mock: boolean }> {
+): Promise<{ review: DocumentReview; pages: string[]; mock: boolean; documentId?: string }> {
   if (!res.ok) {
     const data = await res.json().catch(() => null);
     throw new Error(data?.error || `Request failed (${res.status})`);
@@ -24,7 +24,7 @@ export async function readReviewStream(
     for (const e of parsed.events) {
       if (e.type === "stage") onStage(e.stage, Boolean(e.mock));
       else if (e.type === "error") throw new Error(e.error);
-      else return { review: e.review, pages: e.pages, mock: e.mock };
+      else return { review: e.review, pages: e.pages, mock: e.mock, documentId: e.documentId };
     }
     if (done) throw new Error("The connection ended before the review finished.");
   }

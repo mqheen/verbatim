@@ -28,6 +28,8 @@ import { ChecklistPanel } from "./review/ChecklistPanel";
 import { DetailPanel } from "./review/DetailPanel";
 import { PrintReport } from "./review/PrintReport";
 import { ResultsSection } from "./review/ResultsSection";
+import type { SavedWorkspace } from "@/lib/saved-view";
+import Link from "next/link";
 import { useResultsPrefs } from "./review/useResultsPrefs";
 import { useViewOptions } from "./review/useViewOptions";
 import { UploadPanel } from "./review/UploadPanel";
@@ -55,8 +57,8 @@ function ShareLinkLoader({ onLoad }: { onLoad: (c: import("@/lib/types").Checkli
 
 // The page shell. Before any run it shows the landing page (hero, setup,
 // explainer). Once results exist it switches to the three-zone workspace.
-function ReviewAppInner() {
-  const session = useReviewSession();
+function ReviewAppInner({ saved }: { saved?: SavedWorkspace }) {
+  const session = useReviewSession(saved);
   const toast = useToast();
   const tips = useTips();
   const wide = useMediaQuery("(min-width: 1024px)", true);
@@ -216,7 +218,19 @@ function ReviewAppInner() {
       {session.demo && <DemoBanner />}
       <AppHeader
         quiet={hasResults}
-        status={<HeaderStatus summary={session.runSummary} mock={session.mock} breakdown={usageBreakdown(Object.entries(results))} savedOnly={Object.values(results).length > 0 && Object.values(results).every((r) => r.state === "done" && Boolean(r.saved))} />}
+        status={
+          saved ? (
+            <p className="flex min-w-0 items-center gap-2 text-sm">
+              <Link href="/history" className="shrink-0 text-ink-muted underline-offset-4 hover:text-ink hover:underline">
+                History
+              </Link>
+              <span aria-hidden className="text-ink-faint">/</span>
+              <span className="truncate font-medium" title={saved.title}>{saved.title}</span>
+            </p>
+          ) : (
+            <HeaderStatus summary={session.runSummary} mock={session.mock} breakdown={usageBreakdown(Object.entries(results))} savedOnly={Object.values(results).length > 0 && Object.values(results).every((r) => r.state === "done" && Boolean(r.saved))} />
+          )
+        }
         help={
           <>
             <HelpMenu onShortcuts={() => setShortcutsOpen(true)} onResetTips={tips.reset} onCommands={() => setPaletteOpen(true)} />
@@ -264,10 +278,10 @@ function ReviewAppInner() {
   );
 }
 
-export default function ReviewApp() {
+export default function ReviewApp({ saved }: { saved?: SavedWorkspace }) {
   return (
     <ToastProvider>
-      <ReviewAppInner />
+      <ReviewAppInner saved={saved} />
     </ToastProvider>
   );
 }

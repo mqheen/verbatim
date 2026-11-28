@@ -180,7 +180,11 @@ export function ResultsSection({
 
       {view === "ledger" && activeDone && (
         <div className="mt-2">
-          {activeDone.saved ? (
+          {activeDone.stored ? (
+            <p className="text-xs text-ink-muted" data-quiet-line data-stored>
+              Saved in your history · kept until {formatSavedDate(activeDone.stored.expiresAt)}
+            </p>
+          ) : activeDone.saved ? (
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted" data-quiet-line data-saved>
               <span>
                 Saved from a real Claude run on {formatSavedDate(activeDone.saved.date)} · {formatCost(activeDone.review.usage.costUsd)}

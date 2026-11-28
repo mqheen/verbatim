@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/account/AuthProvider";
+import type { SavedWorkspace } from "@/lib/saved-view";
+import { defaultTitle } from "@/lib/saved-review";
 import { useToast } from "@/components/ui/Toast";
 import { cloneTemplate, slug } from "@/lib/checklist-edit";
 import { insertAt, MAX_ITEMS, moveItem as moveIn, setGuidance } from "@/lib/checklist-io";
@@ -25,7 +27,7 @@ export type FileResult =
   | { state: "waiting" }
   | { state: "cancelled" }
   | { state: "running"; stage: Stage; mock: boolean }
-  | { state: "done"; review: DocumentReview; pages: string[]; timings: StageTimings; saved?: { date: string; model: string } }
+  | { state: "done"; review: DocumentReview; pages: string[]; timings: StageTimings; saved?: { date: string; model: string }; stored?: { createdAt: string; expiresAt: string } }
   | { state: "error"; error: string };
 
 // What /api/inspect said about a file, or that it could not be read.
@@ -36,13 +38,25 @@ export interface Selected {
   itemId: string;
 }
 
+// The results a saved review opens with. A saved document has no stage timings (those belong to
+// the run that made it), and it says when it will be deleted.
+function initialResults(initial: SavedWorkspace | undefined): Record<string, FileResult> {
+  const out: Record<string, FileResult> = {};
+  for (const d of initial?.documents ?? []) {
+    out[d.fileName] = d.review
+      ? { state: "done", review: d.review, pages: d.pages, timings: { extractMs: null, modelMs: null, checkMs: null, totalMs: null }, stored: { createdAt: d.createdAt, expiresAt: d.expiresAt } }
+      : { state: "error", error: d.error ?? "This document could not be reviewed." };
+  }
+  return out;
+}
+
 // All state for one review session: the checklist, the chosen files, and the
 // results. Components only read this and call its actions.
-export function useReviewSession() {
-  const [checklist, setChecklist] = useState<Checklist>(() => cloneTemplate("contracts"));
+export function useReviewSession(initial?: SavedWorkspace) {
+  const [checklist, setChecklist] = useState<Checklist>(() => initial?.checklist ?? cloneTemplate("contracts"));
   const [files, setFilesRaw] = useState<File[]>([]);
   const [inspections, setInspections] = useState<Record<string, Inspection>>({});
-  const [results, setResults] = useState<Record<string, FileResult>>({});
+  const [results, setResults] = useState<Record<string, FileResult>>(() => initialResults(initial));
   const [running, setRunning] = useState(false);
   const [selected, setSelected] = useState<Selected | null>(null);
   const toast = useToast();
@@ -58,6 +72,7 @@ export function useReviewSession() {
   const auth = useAuth();
   const samplesOnlyRef = useRef(false);
   samplesOnlyRef.current = demoRef.current || (auth.configured && !auth.user);
+  const [configLoaded, setConfigLoaded] = useState(false);
   useEffect(() => {
     fetch("/api/config")
       .then((r) => r.json())
@@ -66,17 +81,54 @@ export function useReviewSession() {
         setDemo(Boolean(c.demo));
         if (typeof c.retentionDays === "number") setRetentionDays(c.retentionDays);
         if (c.mock) setMock(true);
-        if (!c.demo) void restoreSession();
-        else delete document.documentElement.dataset.restoring;
       })
-      .catch(() => {});
-    // runs once on load; restoreSession only reads the saved record
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      .catch(() => {})
+      .finally(() => setConfigLoaded(true));
   }, []);
-  // Safety net: never leave the landing page hidden if the restore does not finish.
+
+  // The browser's own saved session is for signed-out sample use only. Signed-in people have
+  // their history, so it is not used (and not written) for them, nor in a saved review.
+  const restored = useRef(false);
   useEffect(() => {
-    const t = setTimeout(() => delete document.documentElement.dataset.restoring, 3000);
-    return () => clearTimeout(t);
+    if (!configLoaded || auth.loading || restored.current) return;
+    restored.current = true;
+    if (demo || auth.user || initial) {
+      delete document.documentElement.dataset.restoring;
+      return;
+    }
+    void restoreSession();
+    // restoreSession only reads the saved record, and this runs once
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configLoaded, auth.loading, auth.user, demo, initial]);
+
+  // A saved review opens with its PDFs, loaded through the short-lived links the server made.
+  useEffect(() => {
+    if (!initial) return;
+    let off = false;
+    (async () => {
+      const j = jobs.current;
+      const loaded: File[] = [];
+      for (const d of initial.documents) {
+        if (!d.pdfUrl || !d.review) continue;
+        try {
+          const blob = await (await fetch(d.pdfUrl)).blob();
+          const f = new File([blob], d.fileName, { type: "application/pdf" });
+          j.files.set(d.fileName, f);
+          loaded.push(f);
+        } catch {
+          // the viewer falls back to the extracted text
+        }
+      }
+      if (off) return;
+      setFilesRaw(loaded);
+      const first = initial.documents.flatMap((d) => (d.review ? d.review.answers.filter((a) => a.status === "found").map((a) => ({ file: d.fileName, itemId: a.itemId })) : []))[0];
+      if (first && window.matchMedia("(min-width: 1024px)").matches) setSelected(first);
+    })();
+    return () => {
+      off = true;
+    };
+    // the saved review does not change while it is open
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [mock, setMock] = useState(false);
   const [loadingSample, setLoadingSample] = useState<string | null>(null);
@@ -200,11 +252,14 @@ export function useReviewSession() {
   // in a ref because the scheduler runs outside of rendering: each finished,
   // failed or cancelled review frees a slot and starts the next waiting one.
   const jobs = useRef({
-    status: new Map<string, JobState>(),
+    status: new Map<string, JobState>(initial ? initial.documents.filter((d) => d.review).map((d) => [d.fileName, "done" as JobState]) : []),
     files: new Map<string, File>(),
     controllers: new Map<string, AbortController>(),
-    checklist: null as Checklist | null,
+    checklist: (initial?.checklist ?? null) as Checklist | null,
   });
+  // The saved copy of each document (by file name), for asking new questions without re-uploading.
+  const docIds = useRef(new Map<string, string>(initial ? initial.documents.map((d) => [d.fileName, d.id]) : []));
+  const reviewIdRef = useRef<string | null>(initial?.reviewId ?? null);
 
   function pump() {
     const j = jobs.current;
@@ -229,7 +284,10 @@ export function useReviewSession() {
       const body = new FormData();
       // In demo mode the server only accepts the name of a sample document.
       if (samplesOnlyRef.current) body.append("sample", name);
-      else body.append("file", file);
+      else {
+        body.append("file", file);
+        if (reviewIdRef.current) body.append("reviewId", reviewIdRef.current);
+      }
       body.append("checklist", JSON.stringify(list));
       const res = await fetch("/api/review", { method: "POST", body, signal: ctl.signal });
       const data = await readReviewStream(res, (stage, isMock) => {
@@ -238,6 +296,7 @@ export function useReviewSession() {
         setResults((r) => ({ ...r, [name]: { state: "running", stage, mock: isMock } }));
       });
       setMock(data.mock);
+      if (data.documentId) docIds.current.set(name, data.documentId);
       j.status.set(name, "done");
       marks.push({ stage: "done", t: performance.now() });
       const timings = stageTimings(startedAt, marks);
@@ -277,6 +336,18 @@ export function useReviewSession() {
     j.status.clear();
     j.files.clear();
     j.checklist = checklist;
+    // Signed in: the review is saved as it goes, so start it now. Each document adds itself to it.
+    docIds.current.clear();
+    reviewIdRef.current = null;
+    if (!samplesOnlyRef.current && auth.user) {
+      const res = await fetch("/api/reviews", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: defaultTitle(list.map((f) => f.name)), checklist }) }).catch(() => null);
+      if (!res || !res.ok) {
+        const msg = res ? ((await res.json().catch(() => null))?.error as string | undefined) : undefined;
+        toast({ title: "Could not start the review", description: msg ?? "Check your connection and try again.", tone: "error" });
+        return;
+      }
+      reviewIdRef.current = (await res.json()).id as string;
+    }
     const fresh: Record<string, FileResult> = {};
     for (const f of list) {
       j.status.set(f.name, "waiting");
@@ -372,13 +443,15 @@ export function useReviewSession() {
     const worker = async () => {
       for (let d = queue.shift(); d; d = queue.shift()) {
         const file = jobs.current.files.get(d.name);
-        if (!file && !samplesOnlyRef.current) {
+        if (!file && !samplesOnlyRef.current && !docIds.current.has(d.name)) {
           skipped++;
           continue;
         }
         try {
           const body = new FormData();
+          const savedId = docIds.current.get(d.name);
           if (samplesOnlyRef.current) body.append("sample", d.name);
+          else if (savedId) body.append("documentId", savedId); // saved: the server uses the stored text
           else body.append("file", file as File);
           body.append("checklist", JSON.stringify({ ...checklist, items: d.missing }));
           const res = await fetch("/api/review", { method: "POST", body, signal: ctl.signal });
@@ -413,7 +486,7 @@ export function useReviewSession() {
   // --- session restore ---------------------------------------------------------
   // The last run is kept in this browser (IndexedDB) so a reload does not lose it.
   useEffect(() => {
-    if (demo) return;
+    if (demo || auth.user || initial) return;
     const done = Object.entries(results).flatMap(([name, r]) => (r.state === "done" ? [[name, r] as const] : []));
     if (done.length === 0) return;
     const t = setTimeout(async () => {
@@ -433,7 +506,7 @@ export function useReviewSession() {
       }
     }, 700);
     return () => clearTimeout(t);
-  }, [results, checklist, files, demo]);
+  }, [results, checklist, files, demo, auth.user, initial]);
 
   async function restoreSession() {
     try {

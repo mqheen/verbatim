@@ -1,15 +1,21 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { requireUser } from "@/lib/api-auth";
 import { parseChecklist } from "@/lib/checklist-io";
 import { MockClient } from "@/lib/mock";
 import { AnthropicClient, type ModelClient } from "@/lib/model";
 import { pdfToPages } from "@/lib/pdf";
 import { clientIp, isDemo, limitConfig, limitMessage, RateLimiter } from "@/lib/ratelimit";
+import { expiryFor, retentionDays } from "@/lib/retention";
 import { reviewDocument } from "@/lib/review";
+import { addQuestionsToReview, createReview, saveAnswers, saveDocument, saveFailedDocument } from "@/lib/review-store";
+import { defaultTitle } from "@/lib/saved-review";
 import { findSample } from "@/lib/samples";
-import { authConfigured } from "@/lib/supabase/config";
-import { currentUser } from "@/lib/supabase/server";
 import { encodeEvent, type ReviewEvent } from "@/lib/stages";
+import { authConfigured } from "@/lib/supabase/config";
 
 // One request reviews one PDF. The page sends files one at a time, so a big
 // batch never hits a single long request timeout.
@@ -17,8 +23,11 @@ export const maxDuration = 300;
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
-// Only used in demo mode. In memory, so see the limits described in ratelimit.ts.
+// Only used for signed-out sample reviews and in demo mode. In memory, so see the limits
+// described in ratelimit.ts.
 let limiter: RateLimiter | undefined;
+
+const Uuid = z.string().uuid();
 
 function getClient(): ModelClient {
   if (process.env.VERBATIM_MOCK === "1") return new MockClient();
@@ -28,48 +37,73 @@ function getClient(): ModelClient {
   return new AnthropicClient();
 }
 
+const json = (body: Record<string, unknown>, status: number, headers?: Record<string, string>) => Response.json(body, { status, headers });
+
+// What this request is reviewing:
+//   a sample           signed out (or demo mode): a named sample, never a path or a file
+//   an upload          signed in: a PDF, saved to the account
+//   a saved document   signed in, "documentId": new questions for a document already saved
+type Source =
+  | { kind: "sample"; fileName: string; bytes: Uint8Array }
+  | { kind: "upload"; fileName: string; bytes: Uint8Array; reviewId: string | null }
+  | { kind: "saved"; fileName: string; pages: string[]; pageCount: number; documentId: string; reviewId: string };
+
 export async function POST(req: Request) {
   try {
     const form = await req.formData();
     const upload = form.get("file");
     const checklistRaw = form.get("checklist");
     const demo = isDemo(process.env);
-    const user = authConfigured() && !demo ? await currentUser() : null;
-    // Who may upload: in demo mode nobody. With accounts set up, only signed-in people.
-    // Everyone else can only review the named samples.
-    const samplesOnly = demo || (authConfigured() && !user);
 
-    // The document: an upload (signed-in users), or a named sample. A signed-out request that
-    // sends a file is refused, and the sample's path on disk comes from the allowlist in
-    // samples.ts, never from the request.
-    let fileName: string;
-    let bytes: Uint8Array;
+    // Who is asking. In demo mode nobody uploads. With accounts set up, only signed-in people do.
+    let account: { supabase: SupabaseClient; userId: string } | null = null;
+    if (authConfigured() && !demo) {
+      const a = await requireUser();
+      if (!(a instanceof NextResponse)) account = { supabase: a.supabase, userId: a.user.id };
+    }
+    const samplesOnly = demo || (authConfigured() && !account);
+
+    let source: Source;
     if (samplesOnly) {
-      if (upload instanceof File) {
+      if (upload instanceof File || form.get("documentId")) {
         return demo
-          ? Response.json({ error: "Uploads are turned off in this demo. Try one of the sample documents." }, { status: 403 })
-          : Response.json({ error: "Sign in with Google to review your own documents.", code: "auth_required" }, { status: 401 });
+          ? json({ error: "Uploads are turned off in this demo. Try one of the sample documents." }, 403)
+          : json({ error: "Sign in with Google to review your own documents.", code: "auth_required" }, 401);
       }
       const sample = findSample(String(form.get("sample") ?? ""));
-      if (!sample) return Response.json({ error: "In this demo you can only review the sample documents." }, { status: 400 });
-      fileName = sample.file;
-      bytes = new Uint8Array(await readFile(join(process.cwd(), "samples", sample.file)));
+      if (!sample) return json({ error: "In this demo you can only review the sample documents." }, 400);
+      source = { kind: "sample", fileName: sample.file, bytes: new Uint8Array(await readFile(join(process.cwd(), "samples", sample.file))) };
+    } else if (typeof form.get("documentId") === "string" && form.get("documentId") !== "") {
+      // New questions for a document that is already saved. The page text comes from the database,
+      // read as the user, so row level security decides whether it is theirs.
+      const documentId = String(form.get("documentId"));
+      if (!Uuid.safeParse(documentId).success) return json({ error: "Bad document id." }, 400);
+      const { data } = await account!.supabase.from("documents").select("id, review_id, file_name, page_count, pages").eq("id", documentId).maybeSingle();
+      if (!data) return json({ error: "Document not found." }, 404);
+      source = { kind: "saved", fileName: data.file_name, pages: data.pages as string[], pageCount: data.page_count, documentId, reviewId: data.review_id };
     } else {
-      if (!(upload instanceof File)) return Response.json({ error: "No file uploaded." }, { status: 400 });
-      if (upload.size > MAX_FILE_BYTES) return Response.json({ error: "File is larger than 20 MB." }, { status: 400 });
-      fileName = upload.name;
-      bytes = new Uint8Array(await upload.arrayBuffer());
+      if (!(upload instanceof File)) return json({ error: "No file uploaded." }, 400);
+      if (upload.size > MAX_FILE_BYTES) return json({ error: "File is larger than 20 MB." }, 400);
+      let reviewId: string | null = null;
+      const rid = form.get("reviewId");
+      if (typeof rid === "string" && rid !== "") {
+        if (!Uuid.safeParse(rid).success) return json({ error: "Bad review id." }, 400);
+        const own = await account!.supabase.from("reviews").select("id").eq("id", rid).maybeSingle();
+        if (!own.data) return json({ error: "Review not found." }, 404);
+        reviewId = rid;
+      }
+      source = { kind: "upload", fileName: upload.name, bytes: new Uint8Array(await upload.arrayBuffer()), reviewId };
     }
-    if (typeof checklistRaw !== "string") return Response.json({ error: "No checklist." }, { status: 400 });
+    if (typeof checklistRaw !== "string") return json({ error: "No checklist." }, 400);
 
     let raw: unknown;
     try {
       raw = JSON.parse(checklistRaw);
     } catch {
-      return Response.json({ error: "Checklist is not valid JSON." }, { status: 400 });
+      return json({ error: "Checklist is not valid JSON." }, 400);
     }
     const parsed = parseChecklist(raw);
-    if (!parsed.ok) return Response.json({ error: "Checklist is invalid: " + parsed.error }, { status: 400 });
+    if (!parsed.ok) return json({ error: "Checklist is invalid: " + parsed.error }, 400);
 
     // Samples-only requests are counted against the in-memory limits. This is the last check
     // before anything that could cost money, and invalid requests never count. A mock run costs
@@ -78,7 +112,7 @@ export async function POST(req: Request) {
       limiter ??= new RateLimiter(limitConfig(process.env));
       const verdict = limiter.check(clientIp(req.headers));
       if (!verdict.ok) {
-        return Response.json({ error: limitMessage(verdict) }, { status: 429, headers: { "Retry-After": String(verdict.retryAfterSec) } });
+        return json({ error: limitMessage(verdict) }, 429, { "Retry-After": String(verdict.retryAfterSec) });
       }
     }
 
@@ -86,6 +120,7 @@ export async function POST(req: Request) {
     // can show each stage when it really starts. Problems with the request
     // itself (above) are plain JSON errors with a status code.
     const mock = process.env.VERBATIM_MOCK === "1";
+    const expiresAt = expiryFor(new Date(), retentionDays(process.env));
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         const enc = new TextEncoder();
@@ -96,21 +131,48 @@ export async function POST(req: Request) {
             // the page went away; nothing to tell
           }
         };
+        // The review this document belongs to, once it is known (signed-in uploads).
+        let reviewId: string | null = source.kind === "upload" ? source.reviewId : source.kind === "saved" ? source.reviewId : null;
         try {
           send({ type: "stage", stage: "extracting", mock });
           let pages: string[];
-          try {
-            pages = await pdfToPages(bytes);
-          } catch {
-            throw new Error(`Could not read "${fileName}" as a PDF.`);
+          if (source.kind === "saved") pages = source.pages;
+          else {
+            try {
+              // A copy: reading the PDF hands its buffer to a worker, which would leave the original
+              // empty, and the original is what gets stored.
+              pages = await pdfToPages(source.bytes.slice());
+            } catch {
+              throw new Error(`Could not read "${source.fileName}" as a PDF.`);
+            }
           }
-          const review = await reviewDocument({ name: fileName, pages }, parsed.checklist, getClient(), {
+          const review = await reviewDocument({ name: source.fileName, pages }, parsed.checklist, getClient(), {
             onStage: (stage) => send({ type: "stage", stage, mock }),
             signal: req.signal,
           });
-          send({ type: "done", review, pages, mock });
+
+          let documentId: string | undefined;
+          if (account && source.kind === "upload") {
+            reviewId ??= await createReview(account.userId, defaultTitle([source.fileName]), parsed.checklist);
+            documentId = await saveDocument({ userId: account.userId, reviewId, fileName: source.fileName, bytes: source.bytes, pages, review, expiresAt });
+          } else if (account && source.kind === "saved") {
+            await saveAnswers(account.userId, source.documentId, review, pages);
+            await addQuestionsToReview(account.userId, source.reviewId, parsed.checklist.items);
+            documentId = source.documentId;
+          }
+          send({ type: "done", review, pages, mock, documentId });
         } catch (err) {
-          send({ type: "error", error: err instanceof Error ? err.message : String(err) });
+          const message = err instanceof Error ? err.message : String(err);
+          // A signed-in upload that fails is kept in the review as a failed document, so it can be retried.
+          if (account && source.kind === "upload") {
+            try {
+              reviewId ??= await createReview(account.userId, defaultTitle([source.fileName]), parsed.checklist);
+              await saveFailedDocument({ userId: account.userId, reviewId, fileName: source.fileName, sizeBytes: source.bytes.byteLength, error: message, expiresAt });
+            } catch {
+              // saving the failure is best effort
+            }
+          }
+          send({ type: "error", error: message });
         } finally {
           try {
             controller.close();
