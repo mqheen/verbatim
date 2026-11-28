@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { cloneTemplate, slug } from "@/lib/checklist-edit";
 import { buildCsv, nothingInDocument } from "@/lib/display";
+import { summarizeRun } from "@/lib/run-status";
 import { sampleUrl, type Sample } from "@/lib/samples";
 import type { Checklist, DocumentReview } from "@/lib/types";
 
@@ -137,6 +138,8 @@ export function useReviewSession() {
     URL.revokeObjectURL(url);
   }
 
+  const runSummary = useMemo(() => summarizeRun(Object.values(results)), [results]);
+
   const emptyDocs = Object.entries(results)
     .filter(([, r]) => r.state === "done" && nothingInDocument(r.review))
     .map(([name]) => name);
@@ -160,6 +163,7 @@ export function useReviewSession() {
     loadingSample,
     sampleError,
     totals,
+    runSummary,
     emptyDocs,
     checklistChanged,
     chooseTemplate,

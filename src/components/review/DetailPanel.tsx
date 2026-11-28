@@ -1,9 +1,8 @@
 "use client";
 
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { Tabs } from "@/components/ui/Tabs";
 import { showExplanation, STATUS_LABELS } from "@/lib/display";
 import { locateQuote } from "@/lib/locate";
@@ -18,6 +17,7 @@ export function DetailPanel({
   file,
   fileName,
   onClose,
+  layout = "pane",
 }: {
   question: ChecklistItem;
   answer: VerifiedAnswer;
@@ -25,6 +25,7 @@ export function DetailPanel({
   file?: File; // the original upload, for rendering; missing if the file list changed
   fileName: string;
   onClose: () => void;
+  layout?: "pane" | "sheet"; // sheet: full screen on narrow screens, with a Back button
 }) {
   const firstPage = answer.quotes[0]?.page;
   const [page, setPage] = useState<number>(firstPage ?? 1);
@@ -47,15 +48,22 @@ export function DetailPanel({
   const canRender = Boolean(file) && pdfError === null;
 
   return (
-    <Card className="mt-6 p-4">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-xs text-ink-muted">{fileName}</p>
-          <h3 className="mt-0.5 font-serif text-lg font-medium">{question.question}</h3>
-        </div>
-        <Button variant="ghost" size="sm" onClick={onClose}>
-          <X className="h-3.5 w-3.5" aria-hidden /> Close
+    <div className="p-4 sm:p-5">
+      {layout === "sheet" && (
+        <Button variant="secondary" size="sm" className="mb-3" onClick={onClose}>
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Back to results
         </Button>
+      )}
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="truncate text-xs text-ink-muted">{fileName}</p>
+          <h3 className="mt-0.5 font-serif text-lg leading-snug font-medium">{question.question}</h3>
+        </div>
+        {layout === "pane" && (
+          <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close viewer">
+            <X className="h-3.5 w-3.5" aria-hidden /> Close
+          </Button>
+        )}
       </div>
 
       {answer.status === "found" && showExplanation(answer) && <p className="mt-3 text-sm">{answer.explanation}</p>}
@@ -129,6 +137,6 @@ export function DetailPanel({
           )}
         </div>
       </div>
-    </Card>
+    </div>
   );
 }

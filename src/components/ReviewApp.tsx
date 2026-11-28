@@ -10,18 +10,23 @@ import { ShortcutsDialog } from "@/components/onboarding/ShortcutsDialog";
 import { useHotkey } from "@/components/onboarding/useHotkey";
 import { useTips } from "@/components/onboarding/useTips";
 import { ToastProvider } from "@/components/ui/Toast";
+import { useMediaQuery } from "@/components/ui/useMediaQuery";
+import { HeaderStatus } from "@/components/workspace/HeaderStatus";
+import { Workspace } from "@/components/workspace/Workspace";
 import { ChecklistPanel } from "./review/ChecklistPanel";
 import { DetailPanel } from "./review/DetailPanel";
 import { ResultsSection } from "./review/ResultsSection";
 import { UploadPanel } from "./review/UploadPanel";
 import { useReviewSession, type Selected } from "./review/useReviewSession";
 
-// The page shell: it owns the session and lays out the panels.
+// The page shell. Before any run it shows the landing page (hero, setup,
+// explainer). Once results exist it switches to the three-zone workspace.
 export default function ReviewApp() {
   const session = useReviewSession();
   const tips = useTips();
+  const wide = useMediaQuery("(min-width: 1024px)", true);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const { selected, results, items, files, mock } = session;
+  const { selected, results, items, files } = session;
   const hasResults = Object.keys(results).length > 0;
   const hasFound = Object.values(results).some((r) => r.state === "done" && r.review.answers.some((a) => a.status === "found"));
 
@@ -37,40 +42,50 @@ export default function ReviewApp() {
   const sel = selected ? results[selected.file] : undefined;
   const selAnswer = sel?.state === "done" ? sel.review.answers.find((a) => a.itemId === selected!.itemId) : undefined;
   const selItem = selected ? items.find((i) => i.id === selected.itemId) : undefined;
+  const viewer =
+    selected && sel?.state === "done" && selAnswer && selItem ? (
+      <DetailPanel
+        key={`${selected.file}:${selected.itemId}`}
+        question={selItem}
+        answer={selAnswer}
+        pages={sel.pages}
+        file={files.find((f) => f.name === selected.file)}
+        fileName={selected.file}
+        onClose={() => select(null)}
+        layout={wide ? "pane" : "sheet"}
+      />
+    ) : null;
 
   return (
     <ToastProvider>
-      <AppHeader help={<HelpMenu onShortcuts={() => setShortcutsOpen(true)} onResetTips={tips.reset} />} />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 sm:px-6">
-        {!hasResults && <Hero session={view} />}
+      <AppHeader
+        status={<HeaderStatus summary={session.runSummary} mock={session.mock} />}
+        help={<HelpMenu onShortcuts={() => setShortcutsOpen(true)} onResetTips={tips.reset} />}
+      />
 
-        {mock && (
-          <div className="mt-6 mb-6 rounded-md border border-thrown/40 bg-thrown-soft px-3 py-2 text-sm text-thrown-ink">
-            Mock mode: answers come from a keyword matcher, not Claude. Use it only to try the interface.
-          </div>
-        )}
-
-        <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
-          <ChecklistPanel session={view} />
-          <UploadPanel session={view} />
-        </div>
-
-        {hasResults && <ResultsSection session={view} />}
-
-        {selected && sel?.state === "done" && selAnswer && selItem && (
-          <DetailPanel
-            key={`${selected.file}:${selected.itemId}`}
-            question={selItem}
-            answer={selAnswer}
-            pages={sel.pages}
-            file={files.find((f) => f.name === selected.file)}
-            fileName={selected.file}
-            onClose={() => select(null)}
+      {hasResults ? (
+        <main className="flex-1">
+          <Workspace
+            setup={
+              <>
+                <ChecklistPanel session={view} />
+                <UploadPanel session={view} />
+              </>
+            }
+            results={<ResultsSection session={view} fill={wide} />}
+            viewer={viewer}
           />
-        )}
-
-        {!hasResults && <HowCheckWorks />}
-      </main>
+        </main>
+      ) : (
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 sm:px-6">
+          <Hero session={view} />
+          <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+            <ChecklistPanel session={view} />
+            <UploadPanel session={view} />
+          </div>
+          <HowCheckWorks />
+        </main>
+      )}
 
       {tips.showCellHint && hasFound && !selected && <FirstHint onClose={tips.dismiss} />}
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

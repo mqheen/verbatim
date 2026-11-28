@@ -1,7 +1,8 @@
+import { ScrollHint } from "@/components/workspace/ScrollHint";
 import { AnswerCell } from "./AnswerCell";
 import type { ReviewSession } from "./useReviewSession";
 
-export function ResultsTable({ session }: { session: ReviewSession }) {
+export function ResultsTable({ session, fill = false }: { session: ReviewSession; fill?: boolean }) {
   const { items, results, selected } = session;
   // The first verified cell, for the first-time tip.
   let anchor: string | null = null;
@@ -14,13 +15,15 @@ export function ResultsTable({ session }: { session: ReviewSession }) {
     }
   }
   return (
-    <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-      <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr className="bg-surface-2">
-            <th className="sticky left-0 z-10 min-w-40 bg-surface-2 px-3 py-2 text-left font-medium text-ink">Document</th>
+    <ScrollHint label="Results table" className={fill ? "h-full max-h-full overflow-hidden rounded-lg border border-line bg-surface" : "max-h-[75vh] overflow-hidden rounded-lg border border-line bg-surface"}>
+      <table className="w-full border-separate border-spacing-0 text-sm">
+        <thead className="sticky top-0 z-20">
+          <tr>
+            <th scope="col" className="sticky left-0 z-10 w-28 min-w-28 border-b sm:w-40 sm:min-w-40 border-line bg-surface-2 px-3 py-2 text-left align-bottom font-medium text-ink">
+              Document
+            </th>
             {items.map((it) => (
-              <th key={it.id} className="min-w-44 px-3 py-2 text-left align-bottom text-xs font-medium text-ink-muted">
+              <th key={it.id} scope="col" className="w-52 min-w-48 border-b border-line bg-surface-2 px-3 py-2 text-left align-bottom text-xs leading-snug font-medium text-ink-muted">
                 {it.question}
               </th>
             ))}
@@ -28,9 +31,9 @@ export function ResultsTable({ session }: { session: ReviewSession }) {
         </thead>
         <tbody>
           {Object.entries(results).map(([name, r]) => (
-            <tr key={name} className="border-t border-line">
-              <td className="sticky left-0 z-10 bg-surface px-3 py-2 align-top font-medium text-ink">
-                <div className="max-w-40 truncate" title={name}>
+            <tr key={name}>
+              <th scope="row" className="sticky left-0 z-10 border-b border-line bg-surface px-3 py-2 text-left align-top font-medium text-ink">
+                <div className="max-w-24 truncate sm:max-w-40" title={name}>
                   {name}
                 </div>
                 {r.state === "done" && (
@@ -38,13 +41,13 @@ export function ResultsTable({ session }: { session: ReviewSession }) {
                     {r.review.pageCount} page{r.review.pageCount === 1 ? "" : "s"}
                   </div>
                 )}
-              </td>
+              </th>
               {r.state === "done" ? (
                 items.map((it) => {
                   const a = r.review.answers.find((x) => x.itemId === it.id);
                   const isSel = selected?.file === name && selected.itemId === it.id;
                   return (
-                    <td key={it.id} className="p-1 align-top">
+                    <td key={it.id} className="border-b border-line p-1 align-top">
                       <AnswerCell
                         answer={a}
                         selected={isSel}
@@ -55,7 +58,7 @@ export function ResultsTable({ session }: { session: ReviewSession }) {
                   );
                 })
               ) : (
-                <td colSpan={items.length} className="px-3 py-2 text-sm text-ink-muted">
+                <td colSpan={items.length} className="border-b border-line px-3 py-2 text-sm text-ink-muted">
                   {r.state === "error" ? <span className="text-danger">{r.error}</span> : r.state === "running" ? "Reviewing..." : "Waiting"}
                 </td>
               )}
@@ -63,6 +66,6 @@ export function ResultsTable({ session }: { session: ReviewSession }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollHint>
   );
 }

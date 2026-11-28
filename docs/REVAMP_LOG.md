@@ -95,3 +95,16 @@ Screenshots: working shots go to `docs/screenshots/work/` (gitignored). A few fi
 - **First-time hint:** a callout with an arrow, fixed to the viewport and following the first verified cell. It disappears on the first cell click or on close, and the dismissal is remembered (storage wrapped). It only shows while that cell is on screen. **Help menu:** keyboard shortcuts, "Show tips again", and a link to the explainer. The menu supports arrow keys and Esc.
 - **Shortcuts dialog** on `?` (native dialog). The list lives in `src/lib/shortcuts.ts`, and only working shortcuts are listed. Global shortcuts never fire while typing, which is tested.
 - **Decision:** the sample banner says "fictional sample document" so nobody thinks it's a real contract.
+
+### Phase 3: Workspace layout (done)
+
+- **Workspace** (`components/workspace/Workspace.tsx`), shown once results exist. At `lg` and up there are three zones filling the viewport under the header, each scrolling on its own:
+  - **Left:** the checklist and documents. It collapses to a labeled rail, and collapses automatically the first time the viewer opens on screens narrower than 1700px.
+  - **Middle:** the results table, with a sticky header row and a sticky document column.
+  - **Right:** the viewer, beside the table.
+  At 1440px you can click through every answer without scrolling the page.
+- **Narrow screens:** the setup becomes a disclosure, and the viewer opens as a full-screen sheet with "Back to results". Esc also closes it, and the page behind doesn't scroll.
+- **Sticky header** with the wordmark, run status ("Reviewing 2 of 5", "5 reviewed, 1 failed"), cost so far ("Mock run, no API cost" in mock mode), help, and the theme toggle. The logic is in `src/lib/run-status.ts`, with tests. Only finished documents count toward cost and tokens.
+- **ScrollHint:** a fade and an arrow on whichever side has hidden columns. Clicking it scrolls. The arrow pulses twice, and not at all under reduced motion. Question headers wrap.
+- **Checked:** the first-time hint now appears and points at the first verified cell, because the table is in view. Screenshots taken at 1440 and 390, light and dark.
+- **Follow-up for Phase 4:** at 390px the table shows only one question at a time, so I'll add a stacked list view for narrow screens.
