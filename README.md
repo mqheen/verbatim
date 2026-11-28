@@ -22,7 +22,7 @@ Works for any kind of document. It ships with checklists for contracts, privacy 
 - **Pick up where you left off.** The last run is kept in your browser (and only there). Clear it from the More menu.
 - **Use your own checklist.** Start from a template, edit, reorder, add guidance, save it on your device, import or export it as JSON, or share it as a link.
 - **Run a batch.** Drop several PDFs, two are reviewed at a time, with cancel and retry per document.
-- **Check the numbers.** The [`/eval`](src/app/eval/page.tsx) page shows results against labeled contracts, or says honestly that none have been run.
+- **Check the numbers.** The Accuracy page ([`/eval`](src/app/eval/page.tsx)) shows results against labeled contracts, or says honestly that none have been run.
 
 | The command palette | Compare two documents |
 | --- | --- |

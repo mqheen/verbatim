@@ -6,10 +6,10 @@ import { formatCost, runStatusText, type RunSummary, type UsageRow } from "@/lib
 
 // Run status and cost so far, for the sticky header. The cost opens a small
 // breakdown by document. Only finished documents have real numbers.
-export function HeaderStatus({ summary, mock, breakdown, detailed = false }: { summary: RunSummary; mock: boolean; breakdown: UsageRow[]; detailed?: boolean }) {
+export function HeaderStatus({ summary, mock, breakdown, detailed = false, savedOnly = false }: { summary: RunSummary; mock: boolean; breakdown: UsageRow[]; detailed?: boolean; savedOnly?: boolean }) {
   if (summary.total === 0) return null;
   const busy = summary.running + summary.waiting > 0;
-  const costLabel = mock ? "Mock run, no API cost" : `${formatCost(summary.costUsd)} so far · ${summary.tokens.toLocaleString()} tokens`;
+  const costLabel = savedOnly ? "Saved results, nothing run now" : mock ? "Mock run, no API cost" : `${formatCost(summary.costUsd)} so far · ${summary.tokens.toLocaleString()} tokens`;
   return (
     <div className="flex min-w-0 items-center gap-3 text-xs text-ink-muted tabular-nums">
       <span className="flex items-center gap-1.5 truncate" aria-live="polite">

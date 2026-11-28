@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { tryContractLive } from "./helpers";
 import { readFileSync } from "node:fs";
 
 // The default screen after a review is small, and the question box works end to
@@ -8,7 +9,7 @@ const pdf = () => readFileSync("samples/sample-services-agreement.pdf");
 
 test("after a review the default screen has only a handful of controls", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try a contract" }).first().click();
+  await page.getByRole("button", { name: "Try a contract" }).first().click(); // the saved results, as a visitor first sees them
   await expect(page.locator("[data-cell-status=found]").first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("complementary", { name: "Document viewer" }).locator("[data-hl-item]").first()).toBeVisible({ timeout: 20_000 });
 
@@ -19,7 +20,7 @@ test("after a review the default screen has only a handful of controls", async (
   await expect(page.getByRole("searchbox")).toHaveCount(0);
   await expect(page.getByRole("slider")).toHaveCount(0); // no page map
   await expect(page.getByText("Extract", { exact: true })).toHaveCount(0); // no timings strip
-  await expect(page.locator("[data-quiet-line]")).toContainText(/^Mock run · .+ · no cost$/);
+  await expect(page.locator("[data-quiet-line]")).toContainText(/^Saved from a real Claude run on \d{1,2} \w{3} \d{4} · \$\d/);
   // The readout is only on the selected answer.
   await expect(page.getByText(/Exact match · /)).toHaveCount(1);
 
@@ -27,12 +28,12 @@ test("after a review the default screen has only a handful of controls", async (
   const total = await page.evaluate(
     () => [...document.querySelectorAll("main button, main input, main select, main [role=tab], main a")].filter((e) => e.getClientRects().length > 0 && !e.hasAttribute("data-ledger-row") && !e.hasAttribute("data-marker")).length,
   );
-  expect(total).toBeLessThanOrEqual(10); // counts (3), ask (2), export, more, previous, next, setup rail
+  expect(total).toBeLessThanOrEqual(11); // counts (3), ask (2), export, more, previous, next, run it live, setup rail
 });
 
 test("the More menu brings the hidden parts back", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try a contract" }).first().click();
+  await tryContractLive(page);
   await expect(page.locator("[data-cell-status=found]").first()).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "More options" }).click();
   await page.getByRole("menuitemcheckbox", { name: "Timings and cost" }).click();
@@ -44,7 +45,7 @@ test("the More menu brings the hidden parts back", async ({ page }) => {
 
 test("the new question box works: typing and Enter, then typing and clicking Ask", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try a contract" }).first().click();
+  await tryContractLive(page);
   await expect(page.locator("[data-cell-status=found]").first()).toBeVisible({ timeout: 30_000 });
   const rows = page.locator("[data-ledger-row]");
   const before = await rows.count();
@@ -65,7 +66,7 @@ test("the new question box works: typing and Enter, then typing and clicking Ask
 
 test("free text typed into the command palette can be asked as a new question", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try a contract" }).first().click();
+  await tryContractLive(page);
   await expect(page.locator("[data-cell-status=found]").first()).toBeVisible({ timeout: 30_000 });
   const rows = page.locator("[data-ledger-row]");
   const before = await rows.count();
@@ -84,4 +85,37 @@ test("comparing views appear only with two documents", async ({ page }) => {
   await page.getByRole("button", { name: /^Review 2 documents/ }).click();
   await expect(page.getByText("2 reviewed").first()).toBeVisible({ timeout: 40_000 });
   for (const name of [/Ledger/, /Table/, /Matrix/, /Compare/]) await expect(page.getByRole("tab", { name })).toBeVisible();
+});
+
+test("Try a contract shows saved results from a real run at once, and Run it live runs the pipeline", async ({ page }) => {
+  const calls: string[] = [];
+  await page.route("**/api/review", async (route) => {
+    calls.push(route.request().url());
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try a contract" }).first().click();
+  await expect(page.locator("[data-cell-status=found]").first()).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator("[data-saved]")).toContainText("Saved from a real Claude run on");
+  expect(calls).toHaveLength(0); // nothing was run, so nothing was spent
+
+  await page.getByRole("button", { name: "Run it live" }).click();
+  await expect(page.locator("[data-quiet-line]")).toContainText(/^Mock run · /, { timeout: 30_000 });
+  await expect(page.locator("[data-saved]")).toHaveCount(0);
+  expect(calls).toHaveLength(1);
+
+  // and the privacy sample works the same way
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try a privacy policy" }).first().click();
+  await expect(page.locator("[data-saved]")).toContainText("Saved from a real Claude run on", { timeout: 5_000 });
+});
+
+test("the landing excerpt shows the matched passage as a paragraph, with the highlight on the right words", async ({ page }) => {
+  await page.goto("/");
+  const excerpt = page.locator("#live-title").locator("xpath=ancestor::section").locator("pre");
+  await expect(excerpt.locator("mark")).toHaveText("written notice of non-renewal at least ninety (90) days before the end of the then-current term");
+  const text = (await excerpt.textContent()) ?? "";
+  expect(text).not.toMatch(/\n|\s{2}/);
+  await page.getByRole("button", { name: "Different capitals" }).click();
+  await expect(excerpt.locator("mark")).toHaveText("Neither party may assign this Agreement without the prior written consent of the other party");
 });

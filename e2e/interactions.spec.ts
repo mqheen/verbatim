@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { tryContractLive } from "./helpers";
 
 // The signature interactions, in mock mode: command palette, minimap, side
 // notes, loupe, and the replay timeline. Nothing here calls Claude.
@@ -11,7 +12,7 @@ async function more(page: import("@playwright/test").Page, name: string | RegExp
 
 async function openResults(page: import("@playwright/test").Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try a contract" }).first().click();
+  await tryContractLive(page);
   await expect(page.locator("[data-cell-status=found]").first()).toBeVisible({ timeout: 30_000 });
   const viewer = page.getByRole("complementary", { name: "Document viewer" });
   await expect(viewer.locator("[data-hl-item]").first()).toBeVisible({ timeout: 20_000 });

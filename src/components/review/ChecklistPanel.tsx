@@ -120,7 +120,7 @@ export function ChecklistPanel({ session }: { session: ReviewSession }) {
   }
 
   return (
-    <Card className="p-4">
+    <Card className="group/list p-4">
       <CardHeader
         eyebrow="Step 1"
         title={checklist.name}
@@ -131,7 +131,9 @@ export function ChecklistPanel({ session }: { session: ReviewSession }) {
         }
       />
       <p className="mt-1 text-xs text-ink-muted tabular-nums">
-        {items.length} of {MAX_ITEMS} questions. Drag the grip, or focus it and use the arrow keys, to reorder.
+        {items.length} of {MAX_ITEMS} questions.
+        {/* The reorder hint shows when the pointer is over the checklist or focus is inside it. */}
+        <span className="opacity-0 transition-opacity duration-150 group-focus-within/list:opacity-100 group-hover/list:opacity-100"> Drag the grip, or focus it and use the arrow keys, to reorder.</span>
       </p>
       <ol className="mt-3 space-y-1.5">
         {items.map((it, idx) => {

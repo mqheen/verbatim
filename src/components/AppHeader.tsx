@@ -19,7 +19,7 @@ export function AppHeader({ status, help, quiet = false }: { status?: ReactNode;
             How it works
           </Link>
           <Link href="/eval" className={`hidden px-2.5 py-1.5 text-sm text-ink-muted hover:bg-surface-2 hover:text-ink ${quiet ? "" : "sm:block"}`}>
-            Eval
+            Accuracy
           </Link>
           {help}
           <ThemeToggle />

@@ -107,7 +107,7 @@ export function Ledger({ review, items, pages, filter, query, selectedId, hoverI
           const readout = selected ? buildReadout(pages, q.text, q.page) : null;
           return (
             <li key={it.id}>
-              <button {...common} aria-label={`${n}. ${it.question} Verified on page ${q.page}. Open in the document.`} className={cn(shell, "py-[var(--row-py)]")}>
+              <button {...common} className={cn(shell, "py-[var(--row-py)]")}>
                 {bar}
                 {num}
                 <span className="min-w-0">
@@ -130,7 +130,7 @@ export function Ledger({ review, items, pages, filter, query, selectedId, hoverI
           const why = checkReason(verdict && !verdict.ok ? verdict.reason : "not_in_document");
           return (
             <li key={it.id}>
-              <button {...common} aria-label={`${n}. ${it.question} Thrown out: the quote was not found in the document. Open details.`} className={cn(shell, "py-[var(--row-py)]")}>
+              <button {...common} className={cn(shell, "py-[var(--row-py)]")}>
                 {bar}
                 {num}
                 <span className="min-w-0">
@@ -148,7 +148,7 @@ export function Ledger({ review, items, pages, filter, query, selectedId, hoverI
 
         return (
           <li key={it.id}>
-            <button {...common} aria-label={`${n}. ${it.question} Not in document. Open details.`} className={cn(shell, "items-center py-[calc(var(--row-py)*0.5)]")}>
+            <button {...common} className={cn(shell, "items-center py-[calc(var(--row-py)*0.5)]")}>
               {bar}
               <span className="flex items-center gap-1.5 font-mono text-xs tabular-nums text-ink-faint">
                 <span aria-hidden className="h-1.5 w-1.5 shrink-0" />

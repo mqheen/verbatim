@@ -5,7 +5,9 @@ import { useToast } from "@/components/ui/Toast";
 import { cloneTemplate, slug } from "@/lib/checklist-edit";
 import { insertAt, MAX_ITEMS, moveItem as moveIn, setGuidance } from "@/lib/checklist-io";
 import { mergeReview, pendingItems } from "@/lib/ask-more";
+import { findSaved, SAVED } from "@/lib/saved-results";
 import { deleteRecord, loadRecord, saveRecord } from "@/lib/idb";
+import { KEYS, writeString } from "@/lib/storage";
 import { filesToKeep, parseSession, SESSION_VERSION, type SavedSession } from "@/lib/session-store";
 import { buildCsv, nothingInDocument } from "@/lib/display";
 import { isBusy, startable, type JobState } from "@/lib/queue";
@@ -22,7 +24,7 @@ export type FileResult =
   | { state: "waiting" }
   | { state: "cancelled" }
   | { state: "running"; stage: Stage; mock: boolean }
-  | { state: "done"; review: DocumentReview; pages: string[]; timings: StageTimings }
+  | { state: "done"; review: DocumentReview; pages: string[]; timings: StageTimings; saved?: { date: string; model: string } }
   | { state: "error"; error: string };
 
 // What /api/inspect said about a file, or that it could not be read.
@@ -58,10 +60,16 @@ export function useReviewSession() {
         setDemo(Boolean(c.demo));
         if (c.mock) setMock(true);
         if (!c.demo) void restoreSession();
+        else delete document.documentElement.dataset.restoring;
       })
       .catch(() => {});
     // runs once on load; restoreSession only reads the saved record
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Safety net: never leave the landing page hidden if the restore does not finish.
+  useEffect(() => {
+    const t = setTimeout(() => delete document.documentElement.dataset.restoring, 3000);
+    return () => clearTimeout(t);
   }, []);
   const [mock, setMock] = useState(false);
   const [loadingSample, setLoadingSample] = useState<string | null>(null);
@@ -134,12 +142,47 @@ export function useReviewSession() {
       void inspectFiles([file]);
       setResults({});
       setSelected(null);
-      if (opts.run) void runWith([file], next);
+      if (opts.run) {
+        // Saved results from a real run are shown instantly. "Run it live" runs the pipeline.
+        const saved = findSaved(SAVED, sample.file, next.items);
+        if (saved) showSaved(file, next, saved);
+        else void runWith([file], next);
+      }
     } catch (err) {
       setSampleError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoadingSample(null);
     }
+  }
+
+  // Show the saved results of a real Claude run on a sample, with the PDF loaded so
+  // "Run it live" can run it for real.
+  function showSaved(file: File, list: Checklist, saved: { review: DocumentReview; pages: string[] }) {
+    const j = jobs.current;
+    if (isBusy([...j.status.values()])) return;
+    j.status.clear();
+    j.files.clear();
+    j.status.set(file.name, "done");
+    j.files.set(file.name, file);
+    j.checklist = list;
+    const ms = saved.review.usage.latencyMs;
+    setResults({
+      [file.name]: { state: "done", review: saved.review, pages: saved.pages, timings: { extractMs: null, modelMs: ms, checkMs: null, totalMs: ms }, saved: { date: SAVED.generatedAt, model: SAVED.model } },
+    });
+    const first = saved.review.answers.find((a) => a.status === "found");
+    setSelected(first && window.matchMedia("(min-width: 1024px)").matches ? { file: file.name, itemId: first.itemId } : null);
+  }
+
+  // Run a finished document again through the real pipeline (the model the server is
+  // set up with, or the mock model in mock mode).
+  function runLive(name: string) {
+    const j = jobs.current;
+    if (!j.files.get(name) && !demoRef.current) return;
+    if (isBusy([...j.status.values()])) return;
+    j.status.set(name, "waiting");
+    setSelected(null); // the answers will be new, so the viewer reopens on the first verified one
+    setResults((r) => ({ ...r, [name]: { state: "waiting" } }));
+    pump();
   }
 
   function run() {
@@ -373,10 +416,11 @@ export function useReviewSession() {
         v: SESSION_VERSION,
         savedAt: Date.now(),
         checklist,
-        results: Object.fromEntries(done.map(([name, r]) => [name, { review: r.review, pages: r.pages, timings: r.timings }])),
+        results: Object.fromEntries(done.map(([name, r]) => [name, { review: r.review, pages: r.pages, timings: r.timings, saved: r.saved }])),
         files: filesToKeep(pdfs),
       };
       if (await saveRecord(rec)) {
+        writeString(KEYS.hasSession, "1");
         setSavedAt(rec.savedAt);
         setPdfsKept(Object.keys(rec.files).length === done.length);
       }
@@ -385,13 +429,22 @@ export function useReviewSession() {
   }, [results, checklist, files, demo]);
 
   async function restoreSession() {
+    try {
+      await restore();
+    } finally {
+      delete document.documentElement.dataset.restoring; // the landing page may show now
+    }
+  }
+
+  async function restore() {
     const rec = parseSession(await loadRecord());
     const j = jobs.current;
+    if (!rec) writeString(KEYS.hasSession, null);
     if (!rec || j.status.size > 0) return; // nothing saved, or a run already started
     const restoredFiles: File[] = [];
     const next: Record<string, FileResult> = {};
     for (const [name, r] of Object.entries(rec.results)) {
-      next[name] = { state: "done", review: r.review, pages: r.pages, timings: r.timings };
+      next[name] = { state: "done", review: r.review, pages: r.pages, timings: r.timings, saved: r.saved };
       j.status.set(name, "done");
       const blob = rec.files[name];
       if (blob) {
@@ -420,6 +473,7 @@ export function useReviewSession() {
 
   async function clearSession() {
     await deleteRecord();
+    writeString(KEYS.hasSession, null);
     const j = jobs.current;
     for (const c of j.controllers.values()) c.abort();
     j.status.clear();
@@ -538,6 +592,7 @@ export function useReviewSession() {
     savedAt,
     pdfsKept,
     clearSession,
+    runLive,
   };
 }
 

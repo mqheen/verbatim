@@ -27,7 +27,11 @@ export function Workspace({
   viewerWide?: boolean; // wider viewer, for side notes
 }) {
   const wide = useMediaQuery("(min-width: 1024px)", true);
-  const [leftOpen, setLeftOpen] = useState(true);
+  const viewerOpenAtStart = viewer !== null;
+  // The workspace only ever renders in the browser (it needs results), so the window size is
+  // known here. Starting collapsed on a screen that cannot fit all three zones avoids the setup
+  // panel sliding shut right after the results appear.
+  const [leftOpen, setLeftOpen] = useState(() => typeof window === "undefined" || window.innerWidth >= 1700 || !viewerOpenAtStart);
   const [setupOpenNarrow, setSetupOpenNarrow] = useState(false);
   const viewerOpen = viewer !== null;
   const wasOpen = useRef(false);

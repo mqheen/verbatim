@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { mergeReview, pendingItems } from "../src/lib/ask-more";
 import { compareRow, type CompareCell } from "../src/lib/compare";
 import { citation } from "../src/lib/display";
+import { DocumentIndex } from "../src/lib/verify";
 import { filesToKeep, parseSession, SESSION_VERSION } from "../src/lib/session-store";
 import type { DocumentReview } from "../src/lib/types";
 
@@ -82,4 +83,64 @@ test("parseSession accepts a well-formed record and rejects anything else", () =
   assert.equal(parseSession({ ...good, results: { "a.pdf": { review: { answers: "no" }, pages: [], timings: {} } } }), null);
   assert.equal(parseSession(null), null);
   assert.equal(parseSession("nope"), null);
+});
+
+import { collapseForDisplay } from "../src/lib/excerpt";
+
+test("collapsing line breaks and spaces keeps a highlight on the same words", () => {
+  const raw = "The initial term\nbegins on the   Effective Date and continues\nfor two years.\nThereafter, this Agreement\nshall renew.";
+  const start = raw.indexOf("Thereafter");
+  const end = raw.indexOf("renew") + "renew".length;
+  const c = collapseForDisplay(raw, [[start, end]]);
+  assert.equal(c.text, "The initial term begins on the Effective Date and continues for two years. Thereafter, this Agreement shall renew.");
+  assert.equal(c.text.slice(c.ranges[0][0], c.ranges[0][1]), "Thereafter, this Agreement\nshall renew".replace(/\s+/g, " "));
+});
+
+test("a range that begins or ends inside whitespace is trimmed to the words", () => {
+  const raw = "alpha  beta\n\ngamma";
+  const c = collapseForDisplay(raw, [[5, 13]]); // from the spaces after alpha to the break before gamma
+  assert.equal(c.text, "alpha beta gamma");
+  assert.equal(c.text.slice(c.ranges[0][0], c.ranges[0][1]), "beta");
+});
+
+test("collapsing leaves leading whitespace out and handles empty input", () => {
+  assert.equal(collapseForDisplay("\n\n  hello", []).text, "hello");
+  assert.deepEqual(collapseForDisplay("", [[0, 0]]), { text: "", ranges: [] });
+});
+
+import { findSaved, formatSavedDate, SAVED, type SavedResults } from "../src/lib/saved-results";
+import { SAMPLES } from "../src/lib/samples";
+import { getTemplate } from "../src/lib/templates";
+
+test("the saved results in the repo match each sample's current checklist and are all verified", () => {
+  for (const s of SAMPLES) {
+    const t = getTemplate(s.template)!;
+    const e = findSaved(SAVED, s.file, t.items);
+    assert.ok(e, `saved results for ${s.file} no longer match the ${t.name} checklist; run scripts/make-saved-results.ts`);
+    // every kept quote is really in the saved page text
+    const index = new DocumentIndex(e.pages);
+    for (const a of e.review.answers.filter((x) => x.status === "found")) {
+      assert.ok(a.quotes.length > 0);
+      for (const q of a.quotes) assert.deepEqual(index.check(q.text), { ok: true, page: q.page });
+    }
+  }
+});
+
+test("saved results are not used if the checklist changed", () => {
+  const data: SavedResults = {
+    version: 1,
+    generatedAt: "2026-11-28T22:05:19.304Z",
+    model: "m",
+    entries: { "a.pdf": { templateId: "t", items: [{ id: "x", question: "X?" }], review: {} as never, pages: [] } },
+  };
+  assert.ok(findSaved(data, "a.pdf", [{ id: "x", question: "X?" }]));
+  assert.equal(findSaved(data, "a.pdf", [{ id: "x", question: "Changed?" }]), null);
+  assert.equal(findSaved(data, "a.pdf", [{ id: "x", question: "X?" }, { id: "y", question: "Y?" }]), null);
+  assert.equal(findSaved(data, "b.pdf", [{ id: "x", question: "X?" }]), null);
+});
+
+test("the saved date reads the same everywhere", () => {
+  assert.equal(formatSavedDate("2026-11-28T22:05:19.304Z"), "28 Nov 2026");
+  assert.equal(formatSavedDate("2026-01-05T00:00:00Z"), "5 Jan 2026");
+  assert.equal(formatSavedDate("junk"), "junk");
 });

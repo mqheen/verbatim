@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { tryContractLive } from "./helpers";
 import { readFileSync } from "node:fs";
 
 // Phase 3 features, in mock mode: ask one more question, compare, copy as
@@ -49,7 +50,7 @@ test("compare shows the same questions side by side and a citation can be copied
 
 test("copy as citation from the More menu and the c key", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try a contract" }).first().click();
+  await tryContractLive(page);
   await expect(page.getByRole("complementary", { name: "Document viewer" }).locator("[data-hl-item]").first()).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "More options" }).click();
   await page.getByRole("menuitem", { name: "Copy a citation for this answer" }).click();
@@ -63,7 +64,7 @@ test("copy as citation from the More menu and the c key", async ({ page }) => {
 
 test("the last session survives a reload, and Clear session removes it", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try a contract" }).first().click();
+  await tryContractLive(page);
   await expect(page.locator("[data-cell-status=found]").first()).toBeVisible({ timeout: 30_000 });
   await expect.poll(async () => {
     await page.getByRole("button", { name: "More options" }).click();
@@ -90,6 +91,8 @@ test("the last session survives a reload, and Clear session removes it", async (
 test("a whole review with the keyboard alone: run, step, filter, ask, cite, close", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Try a contract" }).first().focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Run it live" }).focus(); // saved results appear at once; run the real pipeline from the keyboard
   await page.keyboard.press("Enter");
   const viewer = page.getByRole("complementary", { name: "Document viewer" });
   await expect(viewer.getByRole("heading", { level: 3 })).toBeVisible({ timeout: 30_000 });

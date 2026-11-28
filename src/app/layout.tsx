@@ -16,7 +16,9 @@ export const metadata: Metadata = {
 
 // Applies the saved theme before the first paint, so there is no flash of the
 // wrong theme. Storage can be blocked, hence the try/catch.
-const themeScript = `(function(){try{var t=localStorage.getItem("verbatim-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}})()`;
+// It also notes whether a saved session is about to be restored, so the landing page can
+// stay out of sight instead of flashing and then jumping to the results (a big layout shift).
+const themeScript = `(function(){try{var t=localStorage.getItem("verbatim-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;if(localStorage.getItem("verbatim-has-session")==="1")document.documentElement.dataset.restoring="1"}catch(e){}})()`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

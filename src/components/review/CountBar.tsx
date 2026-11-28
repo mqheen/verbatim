@@ -19,7 +19,6 @@ function Cell({ status, n, active, onPick }: { status: CellStatus; n: number; ac
     <button
       type="button"
       aria-pressed={active}
-      aria-label={`${c.label}: ${n}. ${active ? "Showing only these. Press to show all." : "Press to show only these."}`}
       onClick={onPick}
       className={cn(
         "relative flex flex-1 flex-col items-start gap-0.5 border-r border-line px-3 py-2 text-left last:border-r-0 sm:px-4",
@@ -33,6 +32,7 @@ function Cell({ status, n, active, onPick }: { status: CellStatus; n: number; ac
       <span className={cn("font-mono text-[2rem] leading-none font-medium tabular-nums", active ? "text-paper" : c.tone)} aria-hidden>
         {String(shown).padStart(2, "0")}
       </span>
+      <span className="sr-only">{n}</span>
     </button>
   );
 }

@@ -178,6 +178,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* While a saved session is being restored the landing page stays hidden, so the
+   page does not flash and then jump. A timeout in the app clears this if the restore never finishes. */
+html[data-restoring] [data-landing] { visibility: hidden; }
+
 /* One visible focus style everywhere, for keyboard users. */
 :focus-visible {
   outline: 2px solid var(--focus);

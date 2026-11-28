@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { collapseForDisplay } from "@/lib/excerpt";
 
 // Build a loose pattern from a quote so it can be highlighted in the page text
 // even when line breaks or quote marks differ.
@@ -12,7 +13,10 @@ export function quotePattern(quote: string): RegExp | null {
 // Text view of a page. `ranges` are raw offsets from locateQuote. `loose` are
 // quotes that locateQuote could not place, highlighted with the looser word
 // pattern as a last resort.
-export function TextPage({ text, ranges: located, loose }: { text: string; ranges: [number, number][]; loose: string[] }) {
+export function TextPage({ text: rawText, ranges: rawRanges, loose }: { text: string; ranges: [number, number][]; loose: string[] }) {
+  // Line breaks and runs of spaces from the PDF are collapsed for display only; the
+  // highlights move with the words (see lib/excerpt.ts).
+  const { text, ranges: located } = collapseForDisplay(rawText, rawRanges);
   const ranges: [number, number][] = [...located];
   for (const q of loose) {
     const re = quotePattern(q);

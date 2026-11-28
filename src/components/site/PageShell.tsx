@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { AppHeader } from "@/components/AppHeader";
 
-// The frame for the content pages (How it works, Eval): the shared header and
+// The frame for the content pages (How it works, Accuracy): the shared header and
 // a reading-width column.
 export function PageShell({ children }: { children: ReactNode }) {
   return (

@@ -184,7 +184,7 @@ function ReviewAppInner() {
     { id: "help-keys", group: "Help", label: "Keyboard shortcuts", hint: "?", run: () => setShortcutsOpen(true) },
     { id: "help-tips", group: "Help", label: "Show the tips again", run: tips.reset },
     { id: "page-how", group: "Help", label: "How it works", run: () => router.push("/how-it-works") },
-    { id: "page-eval", group: "Help", label: "The evaluation", run: () => router.push("/eval") },
+    { id: "page-eval", group: "Help", label: "Accuracy", run: () => router.push("/eval") },
   );
 
   const sel = selected ? results[selected.file] : undefined;
@@ -214,7 +214,7 @@ function ReviewAppInner() {
       {session.demo && <DemoBanner />}
       <AppHeader
         quiet={hasResults}
-        status={<HeaderStatus summary={session.runSummary} mock={session.mock} breakdown={usageBreakdown(Object.entries(results))} />}
+        status={<HeaderStatus summary={session.runSummary} mock={session.mock} breakdown={usageBreakdown(Object.entries(results))} savedOnly={Object.values(results).length > 0 && Object.values(results).every((r) => r.state === "done" && Boolean(r.saved))} />}
         help={
           <>
             <HelpMenu onShortcuts={() => setShortcutsOpen(true)} onResetTips={tips.reset} onCommands={() => setPaletteOpen(true)} />
@@ -237,7 +237,7 @@ function ReviewAppInner() {
           />
         </main>
       ) : (
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 sm:px-6 print:hidden">
+        <main data-landing className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 sm:px-6 print:hidden">
           <Hero session={view} />
           <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
             <ChecklistPanel session={view} />

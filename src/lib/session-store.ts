@@ -12,6 +12,7 @@ export interface SavedResult {
   review: DocumentReview;
   pages: string[];
   timings: StageTimings;
+  saved?: { date: string; model: string }; // set when these are the saved results of a real run on a sample
 }
 
 export interface SavedSession {

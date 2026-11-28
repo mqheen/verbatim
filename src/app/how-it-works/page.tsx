@@ -59,7 +59,7 @@ const faq: { q: string; a: ReactNode }[] = [
     q: "How do you know it works?",
     a: (
       <>
-        The <Link href="/eval" className="text-verified-ink underline underline-offset-2">Eval page</Link> shows results against a public set of lawyer-labeled contracts, when a run has been committed. If none has, it says so.
+        The <Link href="/eval" className="text-verified-ink underline underline-offset-2">Accuracy page</Link> shows results against a public set of lawyer-labeled contracts, when a run has been committed. If none has, it says so.
       </>
     ),
   },
@@ -173,7 +173,7 @@ export default function HowItWorksPage() {
           Try it on a sample <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
         <Link href="/eval" className={buttonClasses("secondary", "lg")}>
-          See the evaluation
+          See the accuracy results
         </Link>
       </div>
     </PageShell>

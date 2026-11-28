@@ -1,0 +1,350 @@
+{
+ "version": 1,
+ "generatedAt": "2026-11-28T22:05:19.304Z",
+ "model": "claude-sonnet-5-5",
+ "entries": {
+  "sample-services-agreement.pdf": {
+   "templateId": "contracts",
+   "items": [
+    {
+     "id": "governing_law",
+     "question": "Which state's or country's law governs the contract?"
+    },
+    {
+     "id": "expiration",
+     "question": "When does the initial term end or how long does it last?"
+    },
+    {
+     "id": "renewal",
+     "question": "Does the contract renew automatically, and for how long?"
+    },
+    {
+     "id": "renewal_notice",
+     "question": "How much notice is needed to stop the contract from renewing?"
+    },
+    {
+     "id": "termination_convenience",
+     "question": "Can a party end the contract without cause (for convenience)?"
+    },
+    {
+     "id": "non_compete",
+     "question": "Is there a non-compete restriction?"
+    },
+    {
+     "id": "exclusivity",
+     "question": "Is there an exclusivity requirement?"
+    },
+    {
+     "id": "anti_assignment",
+     "question": "Is consent needed to assign the contract to someone else?"
+    },
+    {
+     "id": "liability_cap",
+     "question": "Is liability capped, and at what amount?"
+    },
+    {
+     "id": "ip_assignment",
+     "question": "Does one party assign intellectual property to the other?"
+    },
+    {
+     "id": "audit_rights",
+     "question": "Does a party have the right to audit the other's books or records?"
+    },
+    {
+     "id": "insurance",
+     "question": "Is a party required to carry insurance?"
+    }
+   ],
+   "review": {
+    "documentName": "sample-services-agreement.pdf",
+    "pageCount": 2,
+    "answers": [
+     {
+      "itemId": "governing_law",
+      "status": "found",
+      "quotes": [
+       {
+        "text": "This Agreement shall be governed by and construed in accordance with the laws of the State of New York",
+        "page": 2
+       }
+      ],
+      "droppedQuotes": [],
+      "explanation": "The contract is governed by New York State law."
+     },
+     {
+      "itemId": "expiration",
+      "status": "found",
+      "quotes": [
+       {
+        "text": "The initial term of this Agreement begins on the Effective Date and continues for a period of two (2)",
+        "page": 1
+       }
+      ],
+      "droppedQuotes": [],
+      "explanation": "The initial term lasts two years from the Effective Date."
+     },
+     {
+      "itemId": "renewal",
+      "status": "found",
+      "quotes": [
+       {
+        "text": "this Agreement shall automatically renew for successive one (1) year periods",
+        "page": 1
+       }
+      ],
+      "droppedQuotes": [],
+      "explanation": "The agreement renews automatically for successive one-year periods."
+     },
+     {
+      "itemId": "renewal_notice",
+      "status": "found",
+      "quotes": [
+       {
+        "text": "unless either party gives written notice of non-renewal at least ninety (90) days before the end of the",
+        "page": 1
+       }
+      ],
+      "droppedQuotes": [],
+      "explanation": "Either party must give written notice at least 90 days before the end of the current term to prevent renewal."
+     },
+     {
+      "itemId": "termination_convenience",
+      "status": "found",
+      "quotes": [
+       {
+        "text": "Either party may terminate this Agreement for convenience upon sixty (60) days’ prior written notice to",
+        "page": 2
+       }
+      ],
+      "droppedQuotes": [],
+      "explanation": "Either party may terminate for convenience with 60 days' prior written notice."
+     },
+     {
+      "itemId": "non_compete",
+      "status": "not_found",
+      "quotes": [],
+      "droppedQuotes": [],
+      "explanation": "The document contains no non-compete restriction."
+     },
+     {
+      "itemId": "exclusivity",
+      "status": "not_found",
+      "quotes": [],
+      "droppedQuotes": [],
+      "explanation": "The document contains no exclusivity requirement."
+     },
+     {
+      "itemId": "anti_assignment",
+      "status": "found",
+      "quotes": [
+       {
+        "text": "Neither party may assign this Agreement without the prior written consent of the other party",
+        "page": 2
+       }
+      ],
+      "droppedQuotes": [],
+      "explanation": "Assignment requires the other party's prior written consent, except to a successor in a merger or sale of substantially all assets."
+     },
+     {
+      "itemId": "liability_cap",
+      "status": "found",
+      "quotes": [
+       {
+        "text": "In no event shall either party’s total liability arising out of this Agreement exceed the total fees paid by",
+        "page": 2
+       },
+       {
+        "text": "Customer to Provider in the twelve (12) months preceding the claim.",
+        "page": 2
+       }
+      ],
+      "droppedQuotes": [],
+      "explanation": "Each party's total liability is capped at the fees paid by Customer to Provider in the 12 months before the claim."
+     },
+     {
+      "itemId": "ip_assignment",
+      "status": "not_found",
+      "quotes": [],
+      "droppedQuotes": [],
+      "explanation": "The document does not address assignment of intellectual property."
+     },
+     {
+      "itemId": "audit_rights",
+      "status": "not_found",
+      "quotes": [],
+      "droppedQuotes": [],
+      "explanation": "The document contains no audit rights."
+     },
+     {
+      "itemId": "insurance",
+      "status": "not_found",
+      "quotes": [],
+      "droppedQuotes": [],
+      "explanation": "The document does not require either party to carry insurance."
+     }
+    ],
+    "usage": {
+     "model": "claude-sonnet-5-5",
+     "inputTokens": 1647,
+     "outputTokens": 850,
+     "costUsd": 0.011794,
+     "latencyMs": 5460
+    }
+   },
+   "pages": [
+    "Master Services Agreement (Sample, Fictional)\n1. Parties\nThis Master Services Agreement (the “Agreement”) is entered into between Lumen Widget Co., a\nDelaware corporation (“Provider”), and Harbor Sprocket LLC (“Customer”). Both companies are\nfictional and this document exists only as a demo.\n2. Term and Renewal\nThe initial term of this Agreement begins on the Effective Date and continues for a period of two (2)\nyears. Thereafter, this Agreement shall automatically renew for successive one (1) year periods unless\neither party gives written notice of non-renewal at least ninety (90) days before the end of the\nthen-current term.\n3. Fees\nCustomer shall pay Provider the fees described in each Order Form within thirty (30) days of the\ninvoice date. Late payments accrue interest at one percent (1%) per month.",
+    "4. Termination\nEither party may terminate this Agreement for convenience upon sixty (60) days’ prior written notice to\nthe other party. Either party may terminate this Agreement immediately if the other party materially\nbreaches it and fails to cure the breach within thirty (30) days.\n5. Limitation of Liability\nIn no event shall either party’s total liability arising out of this Agreement exceed the total fees paid by\nCustomer to Provider in the twelve (12) months preceding the claim.\n6. Assignment\nNeither party may assign this Agreement without the prior written consent of the other party, except to a\nsuccessor in connection with a merger or sale of substantially all of its assets.\n7. Governing Law\nThis Agreement shall be governed by and construed in accordance with the laws of the State of New\nYork, without regard to its conflict of laws principles."
+   ]
+  },
+  "sample-privacy-policy.pdf": {
+   "templateId": "privacy",
+   "items": [
+    {
+     "id": "sells_data",
+     "question": "Does the company sell or share personal data with third parties for advertising?"
+    },
+    {
+     "id": "data_collected",
+     "question": "What kinds of personal data are collected?"
+    },
+    {
+     "id": "retention",
+     "question": "How long is personal data kept?"
+    },
+    {
+     "id": "deletion",
+     "question": "Can users delete their data, and how?"
+    },
+    {
+     "id": "opt_out",
+     "question": "Can users opt out of tracking or targeted ads?"
+    },
+    {
+     "id": "children",
+     "question": "What does the policy say about children's data?"
+    },
+    {
+     "id": "policy_changes",
+     "question": "How are users told about changes to the policy?"
+    }
+   ],
+   "review": {
+    "documentName": "sample-privacy-policy.pdf",
+    "pageCount": 1,
+    "answers": [
+     {
+      "itemId": "sells_data",
+      "status": "found",
+      "quotes": [
+       {
+        "text": "We do not sell your personal information.",
+        "page": 1
+       },
+       {
+        "text": "We do not share personal information with advertisers.",
+        "page": 1
+       }
+      ],
+      "droppedQuotes": [],
+      "explanation": "The company states it does not sell personal information and does not share personal information with advertisers, though it shares limited device identifiers with analytics providers."
+     },
+     {
+      "itemId": "data_collected",
+      "status": "found",
+      "quotes": [
+       {
+        "text": "We collect your name, email address, device identifiers, and the tasks and reminders you create in the",
+        "page": 1
+       },
+       {
+        "text": "We also collect approximate location if you turn on location-based reminders.",
+        "page": 1
+       }
+      ],
+      "droppedQuotes": [],
+      "explanation": "The policy lists name, email, device identifiers, user-created tasks and reminders, and approximate location if location reminders are enabled."
+     },
+     {
+      "itemId": "retention",
+      "status": "found",
+      "quotes": [
+       {
+        "text": "We keep your account data for as long as your account is active.",
+        "page": 1
+       },
+       {
+        "text": "After you close your account, we",
+        "page": 1
+       },
+       {
+        "text": "delete your personal information within thirty days, except where we must keep it to comply with law.",
+        "page": 1
+       }
+      ],
+      "droppedQuotes": [],
+      "explanation": "Data is kept while the account is active and deleted within thirty days after closure, except where law requires retention."
+     },
+     {
+      "itemId": "deletion",
+      "status": "found",
+      "quotes": [
+       {
+        "text": "You can delete your account and all associated data at any time from Settings, then Account, then",
+        "page": 1
+       }
+      ],
+      "droppedQuotes": [
+       "Delete Account."
+      ],
+      "explanation": "Users can delete their account and all associated data via Settings, then Account, then Delete Account."
+     },
+     {
+      "itemId": "opt_out",
+      "status": "found",
+      "quotes": [
+       {
+        "text": "You can turn off analytics in Settings, then Privacy.",
+        "page": 1
+       }
+      ],
+      "droppedQuotes": [],
+      "explanation": "Users can turn off analytics in Settings, though the policy does not mention targeted ads opt-out specifically."
+     },
+     {
+      "itemId": "children",
+      "status": "not_found",
+      "quotes": [],
+      "droppedQuotes": [],
+      "explanation": "The policy does not mention children's data."
+     },
+     {
+      "itemId": "policy_changes",
+      "status": "found",
+      "quotes": [
+       {
+        "text": "we will notify you by email and by a notice in the app at least",
+        "page": 1
+       },
+       {
+        "text": "fourteen days before the changes take effect.",
+        "page": 1
+       }
+      ],
+      "droppedQuotes": [],
+      "explanation": "Users are notified of material changes by email and an in-app notice at least fourteen days before they take effect."
+     }
+    ],
+    "usage": {
+     "model": "claude-sonnet-5-5",
+     "inputTokens": 1205,
+     "outputTokens": 639,
+     "costUsd": 0.0088,
+     "latencyMs": 4841
+    }
+   },
+   "pages": [
+    "Privacy Policy: PocketPlanner App (Sample,\nFictional)\nInformation We Collect\nWe collect your name, email address, device identifiers, and the tasks and reminders you create in the\napp. We also collect approximate location if you turn on location-based reminders.\nHow We Share Information\nWe do not sell your personal information. We share limited device identifiers with analytics providers to\nunderstand how the app is used. We do not share personal information with advertisers.\nData Retention\nWe keep your account data for as long as your account is active. After you close your account, we\ndelete your personal information within thirty days, except where we must keep it to comply with law.\nYour Choices\nYou can delete your account and all associated data at any time from Settings, then Account, then\nDelete Account. You can turn off analytics in Settings, then Privacy.\nChanges to This Policy\nIf we make material changes to this policy, we will notify you by email and by a notice in the app at least\nfourteen days before the changes take effect."
+   ]
+  }
+ }
+}

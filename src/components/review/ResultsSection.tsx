@@ -20,6 +20,8 @@ import { ResultsList } from "./ResultsList";
 import { ResultsTable } from "./ResultsTable";
 import { ReplayButton } from "./ReplayPanel";
 import { MoreMenu } from "./MoreMenu";
+import { Button } from "@/components/ui/Button";
+import { formatSavedDate } from "@/lib/saved-results";
 import type { ViewOptions } from "./useViewOptions";
 import { formatMs } from "@/lib/stage-timings";
 import { formatCost } from "@/lib/run-status";
@@ -178,9 +180,20 @@ export function ResultsSection({
 
       {view === "ledger" && activeDone && (
         <div className="mt-2">
-          <p className="text-xs text-ink-muted" data-quiet-line>
-            {session.mock ? "Mock run" : "Run"} · {formatMs(activeDone.timings.totalMs)} · {session.mock ? "no cost" : formatCost(activeDone.review.usage.costUsd)}
-          </p>
+          {activeDone.saved ? (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted" data-quiet-line data-saved>
+              <span>
+                Saved from a real Claude run on {formatSavedDate(activeDone.saved.date)} · {formatCost(activeDone.review.usage.costUsd)}
+              </span>
+              <Button size="sm" className="h-7" onClick={() => session.runLive(activeName as string)} disabled={session.running}>
+                Run it live
+              </Button>
+            </p>
+          ) : (
+            <p className="text-xs text-ink-muted" data-quiet-line>
+              {session.mock ? "Mock run" : "Run"} · {formatMs(activeDone.timings.totalMs)} · {session.mock ? "no cost" : formatCost(activeDone.review.usage.costUsd)}
+            </p>
+          )}
           {options.showTimings && (
             <div className="mt-2">
               <StageReadout timings={activeDone.timings} usage={activeDone.review.usage} mock={session.mock} />

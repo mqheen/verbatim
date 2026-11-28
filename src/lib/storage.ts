@@ -57,4 +57,5 @@ export const KEYS = {
   savedChecklists: "verbatim-saved-checklists",
   skipNotFound: "verbatim-skip-not-found",
   replayed: "verbatim-replay-autoplayed", // sessionStorage
+  hasSession: "verbatim-has-session", // "1" while a saved session exists (the session itself is in IndexedDB)
 } as const;

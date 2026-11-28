@@ -413,3 +413,23 @@ Rule: simple by default, details on demand. Nothing was removed; each part is hi
 - **The verification readout shows only on the selected answer** (in the ledger row, or in the viewer sheet on a phone). The viewer no longer repeats the quote beside the list, since it is in the list and highlighted on the page.
 - **Question flow:** the box is labelled "Ask a new question". Typing in the command palette something that matches no command offers "Ask this as a new question". Checked end to end in mock mode (Enter, the Ask button, and the palette) with `e2e/simple.spec.ts`: the new row appears with an answer state, and the request contains only the new question.
 - **Hidden, not deleted:** the viewer's Close button, the per-quote Copy citation button, the PDF and Extracted text tabs, and the density switch are still in the code behind flags or menu items.
+
+---
+
+## Polish pass (done)
+
+1. **Excerpts read as paragraphs.** The landing page's "where it was found" excerpt, and the Extracted text view, collapse PDF line breaks and runs of spaces for display only. `collapseForDisplay` (`src/lib/excerpt.ts`, tested) moves the highlight ranges with the words, so the highlight stays on exactly the same words (an e2e test checks the highlighted text for two quotes). Replay still shows real lines, because the spider walks lines.
+2. **"Eval" is now "Accuracy"** in the nav, Help, the palette, the page title and the copy. `/eval` still works.
+3. **The checklist reorder hint** shows only on hover or when focus is inside the checklist.
+4. **Saved results from a real run.** I ran the real model once on each sample with its matching checklist (`scripts/make-saved-results.ts`, claude-sonnet-5-5, the app's own default settings): contract $0.0118, privacy policy $0.0088, **$0.0206 in total against the $0.25 cap**. Results are in `src/lib/saved-results.json` (each kept quote re-checked against the saved page text by a unit test). "Try a contract" and "Try a privacy policy" now show them instantly, with "Saved from a real Claude run on 28 Nov 2026 · $0.01" and a **Run it live** button that runs the real pipeline (the mock model in mock mode). They are the default in demo mode too. A saved result is used only while the sample's checklist still has the same questions, and the header says "Saved results, nothing run now". Regenerating them costs money, so the script is manual.
+5. **Accessibility.**
+   - **axe** (`@axe-core/playwright`, a dev dependency, `e2e/a11y.spec.ts`): the landing page and results view in light and dark, and the content pages. Serious and critical issues fail the test. Found and fixed: the count buttons and the ledger rows had labels that did not contain their visible text, and the Help button had no name on narrow screens.
+   - **Lighthouse** (production build, mock mode, headless Chromium, 3 runs for the landing page):
+
+     | Page | Performance | Accessibility | Best practices | SEO |
+     | --- | --- | --- | --- | --- |
+     | Landing, mobile | 99, 100, 100 | 100 | 100 | 100 |
+     | Results view, desktop | 96 | 100 | 100 | 100 |
+
+     The results view was measured by restoring a saved session, so Lighthouse loads the real results screen. It first scored 65 because of a layout shift of 0.65: the landing page flashed and then jumped to the results, and the setup panel slid shut after the viewer opened. Fixed by hiding the landing page while a saved session restores (a flag set before first paint, with a 3 s safety timeout) and by starting the setup panel collapsed when the viewer is already open. Shift is now 0.11. Lighthouse's note about source maps is a development hint, not a score item.
+- **Also fixed:** running a sample live now clears the old selection so the viewer reopens on the first verified answer of the new run. The e2e helper `tryContractLive` clicks Try a contract and then Run it live, because the mock model is the deterministic one the tests rely on.

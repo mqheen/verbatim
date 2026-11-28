@@ -46,7 +46,7 @@ export function HelpMenu({ onShortcuts, onResetTips, onCommands }: { onShortcuts
         }
       }}
     >
-      <Button ref={button} variant="ghost" size="sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <Button ref={button} variant="ghost" size="sm" aria-label="Help" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <HelpCircle className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Help</span>
       </Button>
       {open && (
@@ -97,7 +97,7 @@ export function HelpMenu({ onShortcuts, onResetTips, onCommands }: { onShortcuts
           </Link>
           <Link role="menuitem" data-menu-item className={item} href="/eval" onClick={() => setOpen(false)}>
             <BarChart3 className="h-4 w-4 text-ink-muted" aria-hidden />
-            How well it works (eval)
+            Accuracy
           </Link>
         </div>
       )}

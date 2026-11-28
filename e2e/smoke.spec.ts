@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { tryContractLive } from "./helpers";
 
 // The main flow in mock mode: sample, review, open a cell, see the highlight,
 // step with Next, export CSV. Nothing here calls Claude.
@@ -9,7 +10,7 @@ test("review a sample contract and check an answer in the PDF", async ({ page })
 
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("quote");
-  await page.getByRole("button", { name: "Try a contract" }).first().click();
+  await tryContractLive(page);
 
   // results arrive: verified, not-in-document and thrown-out cells all exist
   const found = page.locator("[data-cell-status=found]");
@@ -44,7 +45,7 @@ test("review a sample contract and check an answer in the PDF", async ({ page })
 
 test("a thrown-out answer never shows its explanation", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try a contract" }).first().click();
+  await tryContractLive(page);
   const thrown = page.locator("[data-cell-status=unsupported]").first();
   await expect(thrown).toBeVisible({ timeout: 30_000 });
   await expect(thrown).toContainText("its quote is not in the document");
@@ -54,6 +55,8 @@ test("a thrown-out answer never shows its explanation", async ({ page }) => {
 test("keyboard only: reach a result, open it, step, and close", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Try a contract" }).first().focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Run it live" }).focus(); // saved results appear at once; run the real pipeline from the keyboard
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-cell-status=found]").first()).toBeVisible({ timeout: 30_000 });
 

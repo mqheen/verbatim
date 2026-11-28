@@ -9,7 +9,7 @@ import { loadEvalSummary } from "@/lib/eval-summary-file";
 import { formatCost } from "@/lib/run-status";
 
 export const metadata: Metadata = {
-  title: "Eval",
+  title: "Accuracy",
   description: "How the quote check changes results, measured against lawyer-labeled contracts.",
 };
 
@@ -27,7 +27,7 @@ export default function EvalPage() {
   const summary = loadEvalSummary();
   return (
     <PageShell>
-      <p className="label text-ink">Evaluation</p>
+      <p className="label text-ink">Accuracy</p>
       <h1 className="mt-2 font-serif text-4xl leading-tight font-medium sm:text-5xl">Does the quote check help?</h1>
       <p className="mt-4 max-w-2xl text-lg text-ink-muted">
         Verbatim is run over contracts that lawyers labeled in the public CUAD dataset, and scored twice: on what the model claimed, and on what is left after the quote check. Comparing the two shows what the check does.
