@@ -23,7 +23,12 @@ You will end up with these values:
    - **Database password:** click **Generate a password** and **save it in a password manager**. You need it in step 3.
    - **Region:** the one closest to you and to where you will deploy (for Vercel in the US, a US East or West region).
    - **Plan:** Free.
-4. Click **Create new project** and wait a couple of minutes until the dashboard says the project is ready.
+4. If the form (or **Project Settings > Data API**, check the current dashboard) offers these two options, the recommended settings are:
+   - **Enable RLS on new tables automatically:** ON
+   - **Grant API access to new tables automatically:** OFF
+
+   Both are fine for this app. The migrations grant access to each table explicitly and enable security on each table themselves, so they work either way.
+5. Click **Create new project** and wait a couple of minutes until the dashboard says the project is ready.
 
 ## 2. Find the project URL and the keys
 

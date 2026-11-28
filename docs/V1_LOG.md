@@ -20,6 +20,17 @@ Working notes for `docs/V1_BRIEF.md`. The plan comes first. After it, one entry 
 - Key names are now **`NEXT_PUBLIC_SUPABASE_URL`** and **`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`** (`sb_publishable_...`) for the browser, and a **secret key** (`sb_secret_...`) for servers. The older `anon` and `service_role` keys still work until the end of 2026 but are not used here. Source: supabase.com/docs/guides/getting-started/migrating-to-new-api-keys.
 - For Google sign-in, the redirect URI registered in Google Cloud is Supabase's callback, `https://<project-ref>.supabase.co/auth/v1/callback`. The app's own return route (`/auth/callback`) goes in Supabase's redirect allow list, not in Google. Source: supabase.com/docs/guides/auth/social-sign-in/auth-google.
 
+## Project settings that shape the migrations
+
+The Supabase project has **"Enable RLS on new tables automatically" ON** and **"Grant API access to new tables automatically" OFF**. Both are the safer settings, and they change how the SQL must be written:
+
+- RLS starts enabled on every new table, but each migration still says `alter table ... enable row level security` itself, so the files are correct on any project (it is harmless to repeat).
+- With automatic grants off, **no API role can touch a new table until a migration grants it**. That applies to `authenticated` and `anon` (the browser and signed-in server code) and also to `service_role` (the secret key: server code that runs the quota function, retention and sharing). So every table, and every function, gets explicit `grant` statements, written next to its policies.
+- Grants are the first gate and policies are the second. A user needs both: a table privilege and a policy that lets the row through. The grants are as narrow as the policies: `authenticated` gets only the operations that have a policy (for example `select` only on `usage`, and `update (display_name)` only on `profiles`), `anon` gets nothing on tables, and `service_role` gets what server code needs.
+- Functions: each `security definer` function gets `revoke all on function ... from public, anon, authenticated` and then a `grant execute` to exactly the roles that may call it (`shared_review` to `anon`, `authenticated` and `service_role`; the quota function to `service_role` only).
+- Storage policies on `storage.objects` are unaffected by this setting, but the migration checks the bucket exists and its policies are in place.
+- The two-user RLS test also checks the grants: with an unprivileged role, a table with no grant must fail with a permission error, not just return no rows.
+
 ## Plan
 
 ### Schema
