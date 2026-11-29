@@ -9,6 +9,7 @@ import { stepAnswer } from "@/lib/answer-nav";
 import { citation, STATUS_LABELS } from "@/lib/display";
 import { copyText } from "@/lib/clipboard";
 import { CommandPalette, type Command } from "@/components/CommandPalette";
+import { SiteFooter } from "@/components/site/SiteFooter";
 import { AuthEffects } from "@/components/account/AuthEffects";
 import { AppHeader } from "@/components/AppHeader";
 import { DemoBanner } from "@/components/DemoBanner";
@@ -262,6 +263,8 @@ function ReviewAppInner({ saved }: { saved?: SavedWorkspace }) {
           <HowCheckWorks />
         </main>
       )}
+
+      {!hasResults && <SiteFooter />}
 
       {tips.showCellHint && hasFound && !selected && <FirstHint onClose={tips.dismiss} />}
       <div className="print-report-root">

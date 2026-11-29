@@ -191,3 +191,26 @@ Google sign-in is not set up yet, so these could not be checked against the real
 - **A wrong, malformed, revoked or expired token all look the same:** the "That page doesn't exist" page, with no review content (tested for a wrong token, a short one, a long one, a path-like one, a revoked one, an expired one, and the right token with the wrong document).
 - **Known limitation:** the not-found page for a bad token is delivered with HTTP status 200, not 404, because the page streams (the status is sent before the lookup finishes). The content is the same "does not exist" page and the head carries `noindex`. Fixing it needs the lookup before streaming starts, which `cacheComponents` does not allow for a dynamic route without a Suspense boundary.
 - **Tests:** `tests/share.test.ts` (token shape and randomness, links, expiry, status); `e2e/sharing.spec.ts` (4 tests): account checklists, a link visible to a signed-out visitor with no PDF link and no owner name and no user id in the HTML, revoke, opt-in PDF and name (and the PDF really is a PDF), and every kind of bad token.
+
+---
+
+## Where I stopped (end of the session)
+
+**Done and committed:** Phases 0 to 6 (plan and setup guide, database and storage, sign-in, saved reviews and history, limits, retention, checklists and sharing). The last full commit before this note is Phase 6 (`5c2d7e2`).
+
+**In progress: Phase 7 (privacy and account controls). The code is written but not yet fully verified, and it has not had its own commit or log entry.** This WIP commit holds:
+- `/privacy` (plain-language page, footer on the content pages and the landing page, a Help menu link, and the "Not legal advice" line under the results).
+- `/settings` with "Download all my data" (`GET /api/account/export`, a zip with `data.json` and the PDFs, written by hand in `src/lib/export.ts`, share tokens never included) and "Delete my account and all data" (`DELETE /api/account`: removes every stored file, then the sign-in user, which cascades the rows; usage rows stay with no user attached).
+- `tests/export.test.ts` (unit tests: zip round trip, names, the exported JSON) and `e2e/account.spec.ts` (4 tests).
+
+**Where exactly:** `e2e/account.spec.ts` ran 4 tests: privacy page, signed-out settings, and account deletion **passed**; "Download my data" failed only because my test used a loose `/token/i` check that matched the harmless `inputTokens` field. I changed it to insert a share link and check its secret is absent, but **I stopped before re-running it**. I also stopped a background e2e run midway, then removed the throwaway `e2e-...@example.test` users it left in your Supabase project (6 found, 0 real users touched). Lint and typecheck were clean before the last edit; I did not re-run the full suite.
+
+**Next, in order:**
+1. Re-run `scripts/e2e-copy.sh e2e/account.spec.ts` and confirm all 4 pass. If an e2e run hangs on "Timed out waiting for config.webServer", just run it again (it happened once, with nothing else wrong).
+2. Run lint, typecheck and `npm test`, then write the Phase 7 entry in this log and commit it as "V1 phase 7".
+3. Phase 8: owner dashboard (`/admin`, gated by `is_admin` on the server, using `admin_stats()`; aggregates only, a simple chart over time). Include a test that a non-admin gets nothing.
+4. Phase 9: hardening (zod on every input, ownership checks on every route, per-user and per-IP rate limits on uploads and model calls, a test that the secret key and the Anthropic key are not in the client bundle, error pages that leak nothing, a check that logs never contain document content, and the security review written up here).
+5. Phase 10: a final pass over tests (RLS script, unit, the full e2e suite, `npm run build`).
+6. Phase 11: `docs/DEPLOY.md` (finish it), README and `docs/HOW_IT_WORKS.md` updates, the final summary and click-through checklist in this log.
+
+**Things only you can do or decide (unchanged):** set up Google sign-in (steps 4 to 6 and 9 of `docs/SETUP_SUPABASE.md`). The "Not verified without real Google sign-in" section above lists what could not be tested without it. Also, to make yourself the owner for the dashboard once it exists, set `is_admin` to true on your row in `profiles` (SQL editor), because the app cannot grant it.

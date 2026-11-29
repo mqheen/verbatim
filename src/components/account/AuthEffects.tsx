@@ -23,10 +23,13 @@ export function AuthEffects() {
   useEffect(() => {
     const url = new URL(window.location.href);
     const code = url.searchParams.get("auth");
-    if (!code) return;
+    const deleted = url.searchParams.get("deleted");
+    if (!code && !deleted) return;
     url.searchParams.delete("auth");
+    url.searchParams.delete("deleted");
     history.replaceState(null, "", url.pathname + url.search + url.hash);
-    const m = MESSAGES[code];
+    if (deleted) toast({ title: "Your account was deleted", description: "Your reviews, PDFs, checklists and share links were removed.", tone: "success", durationMs: 9000 });
+    const m = code ? MESSAGES[code] : undefined;
     if (m) toast({ ...m, durationMs: 9000 });
   }, [toast]);
 

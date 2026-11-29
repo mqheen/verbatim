@@ -276,6 +276,7 @@ export function ResultsSection({
       <div className={cn("mt-4 border", view === "ledger" ? "reg border-line bg-surface" : "border-transparent", fill && "flex min-h-0 flex-1 flex-col")}>
         <div className={cn(fill && "min-h-0 flex-1", fill && view === "ledger" && "overflow-y-auto")}>{body}</div>
       </div>
+      <p className="mt-3 text-xs text-ink-muted">Not legal advice. Read the quoted passage yourself.</p>
     </div>
   );
 }
