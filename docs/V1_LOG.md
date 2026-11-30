@@ -204,16 +204,23 @@ Google sign-in is not set up yet, so these could not be checked against the real
 - **Test fix:** the download test first used a loose `/token/i` check that matched the harmless `inputTokens` field. It now inserts a share link and checks that its secret is absent. The deletion test waits for exactly one confirm box, because in dev mode the panel can exist twice for a moment while the page streams in.
 - **Dev-only notice, not new:** the dev server prints "unstable value `Date.now()` while prerendering" for `/settings`, as it already does for `/history` and `/history/[id]`. It comes from reading the session at request time behind Suspense. I will check that `npm run build` is clean in Phase 10.
 
+### Phase 8: Owner dashboard (done)
+
+- **`/admin`:** six totals (users, reviews, documents, model calls, total cost, cost per document) and a bar chart of model calls per day for the last 30 UTC days, with the same numbers in a "Show as a table" section. Mock runs are not counted. Aggregates only: no emails, no document names, no content. The page has `noindex` and no link anywhere; you open it by address.
+- **Who can see it:** the page calls `admin_stats()` **as the signed-in user** (not with the secret key). That database function refuses anyone whose `profiles.is_admin` is false, and the page also shows the "That page doesn't exist" page to signed-out visitors and to any error, so a non-admin learns nothing, not even that the page exists. `is_admin` cannot be set from the app (column grants), only in the SQL editor.
+- **Numbers come straight from the database:** `src/lib/admin-stats.ts` checks the shape with zod, fills the days with no calls as zero, and computes cost per document as total cost over documents that were billed ("none yet" when there are none). The chart is plain SVG drawn on the server (no chart package).
+- **Tests:** `tests/admin-stats.test.ts` (6 unit tests: totals, cost per document, no billed documents, the 30-day series including month and year boundaries, a wrong shape refused, small amounts). `e2e/admin-dashboard.spec.ts` (3 tests): signed out gets the not-found page and no numbers; a signed-in non-admin gets the same; an admin sees all six totals and the chart, and the page holds no email. Run 3 times in a row, all passing. The e2e admin test promotes its own throwaway user, and it adds no usage rows, so your real numbers are not touched.
+- **Same dev-only quirk as Phase 7:** in `npm run dev` the page can exist twice in the DOM for a moment while it streams in, so the tests wait for exactly one copy. To check in Phase 10 with a production build.
+
 ---
 
 ## Where I stopped
 
-**Done and committed:** Phases 0 to 7. Unit tests 170 of 170, typecheck clean, lint has one old warning (an unused import in `scripts/rls-test.ts`).
+**Done and committed:** Phases 0 to 8. Unit tests 176 of 176, typecheck clean, lint has one old warning (an unused import in `scripts/rls-test.ts`).
 
 **Next, in order:**
-1. Phase 8: owner dashboard (`/admin`, gated by `is_admin` on the server, using `admin_stats()`; aggregates only, a simple chart over time). Include a test that a non-admin gets nothing.
-2. Phase 9: hardening (zod on every input, ownership checks on every route, per-user and per-IP rate limits on uploads and model calls, a test that the secret key and the Anthropic key are not in the client bundle, error pages that leak nothing, a check that logs never contain document content, and the security review written up here).
-3. Phase 10: a final pass over tests (RLS script, unit, the full e2e suite, `npm run build`).
-4. Phase 11: `docs/DEPLOY.md` (finish it), README and `docs/HOW_IT_WORKS.md` updates, the final summary and click-through checklist in this log.
+1. Phase 9: hardening (zod on every input, ownership checks on every route, per-user and per-IP rate limits on uploads and model calls, a test that the secret key and the Anthropic key are not in the client bundle, error pages that leak nothing, a check that logs never contain document content, and the security review written up here).
+2. Phase 10: a final pass over tests (RLS script, unit, the full e2e suite, `npm run build`).
+3. Phase 11: `docs/DEPLOY.md` (finish it), README and `docs/HOW_IT_WORKS.md` updates, the final summary and click-through checklist in this log.
 
-**Things only you can do or decide (unchanged):** set up Google sign-in (steps 4 to 6 and 9 of `docs/SETUP_SUPABASE.md`). The "Not verified without real Google sign-in" section above lists what could not be tested without it. Also, to make yourself the owner for the dashboard once it exists, set `is_admin` to true on your row in `profiles` (SQL editor), because the app cannot grant it.
+**Things only you can do or decide (unchanged):** set up Google sign-in (steps 4 to 6 and 9 of `docs/SETUP_SUPABASE.md`). The "Not verified without real Google sign-in" section above lists what could not be tested without it. Also, to make yourself the owner for the dashboard (`/admin`), set `is_admin` to true on your row in `profiles` (SQL editor), because the app cannot grant it.
