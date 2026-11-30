@@ -22,6 +22,9 @@ Works for any kind of document. It ships with checklists for contracts, privacy 
 - **Pick up where you left off.** The last run is kept in your browser (and only there). Clear it from the More menu.
 - **Use your own checklist.** Start from a template, edit, reorder, add guidance, save it on your device, import or export it as JSON, or share it as a link.
 - **Run a batch.** Drop several PDFs, two are reviewed at a time, with cancel and retry per document.
+- **Sign in to keep your work.** With Google sign-in, reviews are saved to your account: reopen one from History with its PDF, rename or delete it, ask a new question later, and keep checklists across devices. Signed out, everything works as before and nothing is saved on a server.
+- **Share a review, read-only.** Make a link to a saved review (optionally with the PDF, optionally showing your name, optionally expiring). Anyone with the link can read it, and you can revoke it at any time.
+- **Own your data.** Settings has "Download all my data" (a zip) and "Delete my account and all data". The [`/privacy`](src/app/privacy/page.tsx) page says in plain words what is stored and for how long. Saved PDFs and results are deleted automatically after a set number of days (30 by default).
 - **Check the numbers.** The Accuracy page ([`/eval`](src/app/eval/page.tsx)) shows results against labeled contracts, or says honestly that none have been run.
 
 | The command palette | Compare two documents |
@@ -46,7 +49,7 @@ The in-app explainer is at `/how-it-works`, and [`docs/HOW_IT_WORKS.md`](docs/HO
 1. No verified quote, no answer.
 2. "Not found" is a valid answer, and the model is told guessing is worse.
 3. The model's own page numbers are ignored. Pages come from where the code found the quote.
-4. Nothing is stored on a server. Documents are sent to the Claude API for the review and not saved by the app. The last run is kept in your own browser (IndexedDB) so a reload does not lose it, and you can clear it.
+4. Signed out, nothing is stored on a server. Documents are sent to the Claude API for the review and not saved by the app, and the last run is kept only in your own browser (IndexedDB), where you can clear it. Signed in, your uploaded PDFs and results are stored in your account (private to you, deleted after the retention period or when you delete them) so you can reopen them. Documents are always sent to the Claude API to be reviewed.
 
 ## Evaluation
 
@@ -72,6 +75,8 @@ npm run dev
 
 Open http://localhost:3000 and try the PDFs in `samples/` (fictional documents made for the demo).
 
+Accounts, saved reviews and sharing need a free Supabase project and Google sign-in. Without the Supabase variables in `.env.local` the app runs exactly as before, signed out. Set it up with [`docs/SETUP_SUPABASE.md`](docs/SETUP_SUPABASE.md).
+
 To try the interface without an API key, set `VERBATIM_MOCK=1` in `.env.local`. Mock answers come from a keyword matcher, not Claude, and one is invented on purpose so you can see the check reject it.
 
 ## Tests
@@ -81,11 +86,17 @@ npm test           # unit tests, no API key needed
 npm run test:e2e   # browser tests in mock mode (starts and stops its own server)
 scripts/e2e-copy.sh  # the same, from a throwaway copy, if a dev server is already running here
 npm run lint && npm run typecheck
+npm run db:rls-test   # row level security: a second user cannot touch the first user's data (needs Supabase; never calls Claude)
+npm run build && npm run check:bundle   # no secret in the files the browser downloads
 ```
 
 The end-to-end tests run against the fake model, so they never call Claude. They need Chromium (`npx playwright install chromium`).
 
-## Deploying a public demo
+## Deploying
+
+[`docs/DEPLOY.md`](docs/DEPLOY.md) is the full path: Vercel variables (which are public and which are server only), sign-in addresses for your domain, the scheduled deletion job, making your own account the owner for the `/admin` dashboard, spending limits, and a checklist to run before launch.
+
+## Deploying a public demo (no accounts)
 
 Set `VERBATIM_DEMO=1` (and your `ANTHROPIC_API_KEY`) on the host. In demo mode:
 
@@ -116,7 +127,11 @@ Other options: `--offset 10` to take the next contracts, `--model claude-opus-5-
 | `npm test` | Runs the tests (no API key needed) |
 | `npm run eval` | Scores the contracts checklist on CUAD |
 | `npm run typecheck` | Type checks the project |
+| `npm run test:e2e` | Browser tests against the fake model (no API cost) |
+| `npm run db:migrate` | Applies the database migrations in `supabase/migrations/` |
+| `npm run db:rls-test` | Checks row level security with two throwaway users |
+| `npm run check:bundle` | After a build, fails if a secret is in the browser files |
 
 ## Stack
 
-Next.js (App Router, TypeScript, Tailwind), Claude API with structured outputs, unpdf for PDF text, zod for validation, Node's built-in test runner.
+Next.js (App Router, TypeScript, Tailwind), Claude API with structured outputs, unpdf for PDF text, Supabase (Postgres with row level security, Google sign-in, private file storage), zod for validation, Playwright for browser tests, Node's built-in test runner.

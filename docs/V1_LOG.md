@@ -273,13 +273,63 @@ Everything below was run at the end, in this order, on the final code of Phases 
 
 **Test users:** the failed runs left 4 throwaway `e2e-...@example.test` users in your Supabase project (the cleanup step runs after a test, and those tests stopped early). I removed those 4 and nothing else; the project now has 0 users, so the first real sign-in will be the first one. Real API cost of this phase: $0 (mock model only; the Supabase checks use no model).
 
+### Phase 11: Deploy and docs (done)
+
+- **`docs/DEPLOY.md` is finished:** the spending settings (unchanged), then Vercel variables split into public and server only (and the ones never to set), the sign-in addresses for your production domain (Google and Supabase, which are different places), the scheduled deletion job and how to test it with one `curl`, **the exact SQL to make your own account the owner** (with a check query and a way to undo it), and a pre-launch checklist.
+- **README and `docs/HOW_IT_WORKS.md`** now describe accounts, saved reviews, sharing, retention, data download and deletion, the owner dashboard, the limits and the safety design. README accuracy rule 4 used to say nothing is stored on a server; it now says that is true signed out and explains what signed-in storage means. New scripts (`db:rls-test`, `check:bundle`, `test:e2e`, `db:migrate`) are listed.
+- **`.env.example`** lists the new `VERBATIM_UPLOAD_PER_IP`.
+- **Budget:** no real API calls were made in this build session (mock model only), so `docs/BUDGET.md` is unchanged: Eval $15.00, Live $10.00, Development $4.9794 left.
+
+---
+
+## Final summary
+
+**What Verbatim 1.0 adds to the first version, all behind the same rule: no verified quote, no answer.**
+1. Google sign-in, with saved reviews and History (reopen with the PDF, rename, delete, ask new questions later).
+2. Account checklists, and read-only share links (optional PDF, optional owner name, expiry, revoke).
+3. Limits that protect your money: per user per day, a global daily cap, page and size limits, all claimed atomically in the database before any model call.
+4. Retention: uploaded PDFs and results are deleted after 30 days by a daily job.
+5. Privacy page, settings, "Download all my data" and "Delete my account and all data".
+6. An owner dashboard at `/admin` with real totals from the database.
+7. Hardening: rate limits, no internals in error messages, security headers, a bundle scanner, and tests that fail if client code can reach a secret.
+
+**State of the checks (end of Phase 10):** lint clean, typecheck clean, 190 unit tests, 65 RLS checks, a clean production build, no secrets in the browser bundle, and the full browser suite passing in mock mode.
+
+**What I could not verify, because it needs real Google sign-in or real money:**
+- The Google sign-in itself (consent screen, the redirect back, a real profile name). Everything after sign-in is tested through the test-only login. The "Not verified without real Google sign-in" section above lists the details.
+- Behaviour with a real Claude call on an uploaded document of your own: the saved-review and quota path is tested with the mock model, and the real model path is the same code the sample runs used.
+- The deployed site: Vercel variables, the cron call from Vercel, and the production domain's redirect addresses. `docs/DEPLOY.md` says how to check each.
+
+**Known limitations (also written where they apply):** no Content-Security-Policy; the in-memory rate limits do not span serverless instances (the database quota does); a share link is a bearer token; the not-found page for a bad share token is served with status 200; Supabase's free plan may pause an idle project.
+
+## Click-through checklist (about 15 minutes, on the deployed site)
+
+Do this once after deploying and after you have followed `docs/DEPLOY.md`. Tick each line.
+
+1. [ ] Signed out, open the home page. Click "Try a contract". Results appear with highlighted quotes. Nothing asks you to sign in.
+2. [ ] Signed out, open `/history`, `/settings`, `/usage` and `/admin`. Each shows a sign-in prompt or "That page doesn't exist". None shows anyone's data.
+3. [ ] Click "Sign in with Google" and sign in with your own account. You land back on the site, signed in, with your name in the account menu.
+4. [ ] Run the SQL from `docs/DEPLOY.md` section 4 to make this account the owner. It says `UPDATE 1`.
+5. [ ] Open `/admin`. You see six totals and a chart. Open the same address in a private window signed out: "That page doesn't exist".
+6. [ ] Upload a small text PDF of your own. Review it with a template. Each answer has a quote and a page number, and clicking one highlights it on the page. This is the one step that calls Claude and costs about a cent.
+7. [ ] Open History. The review is there. Reopen it: the PDF and answers load without a new model call. Rename it, then ask one new question.
+8. [ ] Open `/usage`. It shows your documents used today and when the count resets.
+9. [ ] Create a share link (leave the PDF and name options off). Open it in a private window: you see the questions, answers and quotes, no PDF link and no name. Then turn the options on in a new link and check they appear.
+10. [ ] Revoke the first link. Reload it in the private window: "That page doesn't exist".
+11. [ ] Open Settings and download your data. The zip has `data.json` and your PDF, and no share link addresses.
+12. [ ] Open the privacy page. It names the retention period you set.
+13. [ ] Upload a scanned PDF (a picture of a page), if you have one. You get the plain "looks like a scan" message and nothing is charged.
+14. [ ] In the Anthropic console, check that the spend limit is set and that the cost of step 6 appears.
+15. [ ] Last: delete the test review from History. Only if you want a clean start, also use "Delete my account and all data" in Settings and sign in again (you will be a new, empty account, so repeat step 4 to be the owner again).
+
+Run `/api/cron/retention` once by hand as in `docs/DEPLOY.md` section 3 and confirm you get counts with the secret and `401` without it.
+
 ---
 
 ## Where I stopped
 
-**Done and committed:** Phases 0 to 10. Unit tests 190 of 190, typecheck clean, lint clean.
+**Done and committed:** all phases, 0 to 11. Nothing is in progress. Unit tests 190 of 190, typecheck clean, lint clean, build clean, no secrets in the browser bundle, RLS 65 of 65, browser suite passing.
 
-**Next, in order:**
-1. Phase 11: `docs/DEPLOY.md` (finish it), README and `docs/HOW_IT_WORKS.md` updates, the final summary and click-through checklist in this log.
+**What is left is yours:** the steps below, then the click-through checklist above.
 
-**Things only you can do or decide (unchanged):** set up Google sign-in (steps 4 to 6 and 9 of `docs/SETUP_SUPABASE.md`). The "Not verified without real Google sign-in" section above lists what could not be tested without it. Also, to make yourself the owner for the dashboard (`/admin`), set `is_admin` to true on your row in `profiles` (SQL editor), because the app cannot grant it.
+**Things only you can do or decide (unchanged):** set up Google sign-in (steps 4 to 6 and 9 of `docs/SETUP_SUPABASE.md`). The "Not verified without real Google sign-in" section above lists what could not be tested without it. Also, to make yourself the owner for the dashboard (`/admin`), run the SQL in `docs/DEPLOY.md` section 4 after you first sign in, because the app cannot grant it.

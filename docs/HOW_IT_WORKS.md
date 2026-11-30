@@ -39,7 +39,14 @@ PDF --unpdf--> text per page --+--> Claude (structured output) --> answers + quo
 | `src/lib/report.ts` | JSON and printable report data, never including a thrown-out answer's explanation |
 | `src/lib/ratelimit.ts` | The demo's per-IP limit and daily cap |
 | `src/lib/eval-summary.ts` | The small committed eval summary the `/eval` page reads |
-| `e2e/` | Playwright smoke tests in mock mode |
+| `src/lib/supabase/*`, `src/proxy.ts` | The sign-in session: a client that acts as the user (row level security applies), one secret-key client for server jobs, and the proxy that refreshes the cookie |
+| `src/lib/api-auth.ts`, `action-limits.ts`, `public-error.ts` | The first line of every account route (who is asking, plus a rate limit), the rate limits, and the filter that keeps internal error text off the page |
+| `src/lib/limits.ts`, `quota.ts` | The daily limits that protect the API bill: a pure decision, and the atomic database claim |
+| `src/lib/review-store.ts`, `history-data.ts`, `shared-data.ts` | Saving a review and its PDF, reading history, and reading a shared review by token |
+| `src/lib/retention.ts`, `src/app/api/cron/retention/route.ts` | How long files are kept, and the daily job that deletes what is due |
+| `src/lib/share.ts`, `export.ts`, `admin-stats.ts` | Share tokens and expiry, the "download my data" zip, and the owner dashboard's numbers |
+| `supabase/migrations/` | The database: tables, policies, the quota and admin functions, the private bucket |
+| `e2e/` | Playwright tests in mock mode: the sample flow, sign-in (test-only login), saved reviews, limits, retention, sharing, account, owner dashboard, hardening |
 | `eval/cuad.ts` | Loads CUAD and computes the scores |
 | `eval/run-cuad.ts` | The evaluation command |
 | `tests/` | Tests for verification, the pipeline, and scoring |
@@ -79,6 +86,20 @@ PDF --unpdf--> text per page --+--> Claude (structured output) --> answers + quo
 **One checklist schema.** The server route, file import, share links (`#c=` plus the checklist, base64url) and saved lists all go through `parseChecklist`, so nothing from outside is used before it is validated.
 
 **Demo mode** (`VERBATIM_DEMO=1`). The server refuses uploads and accepts only the name of a sample from a fixed list. Reviews are counted per IP (sliding window) and per day, in memory. A refused request uses nothing up. The limits and their weaknesses on serverless hosting are written in `ratelimit.ts`. `/api/config` is read per request so the build does not bake in the build machine's mode.
+
+## Accounts, saved reviews and safety
+
+The accuracy rule does not change with accounts: a saved answer is only ever one the quote check passed. Saving stores the page text, the answers and the verified quotes with page numbers the code found. Reopening a review shows them again without calling the model, and asking a new question runs only that question, again through the same check.
+
+**Who can see what.** Every table has row level security with no access by default, and one policy per allowed operation: you can read and delete your own rows, and almost nothing else. What the pipeline produces (documents, answers, usage, share links) can only be written by the server, so nobody can forge a "verified" answer that someone else would then see on a shared page. The server acts as the signed-in user for ordinary reads and writes, so the database enforces ownership even if a route forgets to. The one key that bypasses all of that lives in one file (`src/lib/supabase/admin.ts`, marked `server-only`) and is used only after the caller has been identified. `scripts/rls-test.ts` proves it with two real users, and `tests/security.test.ts` fails if any browser code can reach a secret.
+
+**The bill.** A document's daily allowance and a global daily cap on model calls are claimed in one atomic database step before the model is called, so two requests arriving together cannot both slip under a limit. The in-memory limiters (per address, per user) are a second guard for the server itself, not for the money.
+
+**Sharing.** A share link is a random 256-bit token made on the server. A shared page is rendered on the server with narrowly scoped access, shows only questions, answers and verified quotes, and shows the PDF or the owner's name only if the owner opted in. A wrong, revoked or expired token all look the same as a page that does not exist.
+
+**Keeping and deleting.** Files and rows have an expiry. A daily job deletes the stored files first, then the rows, and keeps the rows if the files could not be removed, so nothing is left orphaned. "Delete my account" does the same for everything, then removes the sign-in. Logs never hold document content: the app writes no logs of its own, and error text shown to people is filtered so a database or model error never reaches the page.
+
+**The owner dashboard** (`/admin`) calls a database function that refuses anyone who is not an admin and returns counts and sums only. Those are the only usage numbers worth quoting publicly, because they come straight from the database.
 
 ## Design decisions
 
