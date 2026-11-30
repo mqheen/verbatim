@@ -93,7 +93,10 @@ test("deleting the account needs the exact phrase, and then removes the rows, th
   await page.goto("/settings");
   const button = page.getByRole("button", { name: "Delete my account and all data" });
   await expect(button).toBeDisabled();
-  await page.getByLabel(/Type delete my account to confirm/).fill("delete my account");
+  // While the page streams in, the panel can briefly exist twice. It must settle to exactly one.
+  const confirmBox = page.getByLabel(/Type delete my account to confirm/);
+  await expect(confirmBox).toHaveCount(1);
+  await confirmBox.fill("delete my account");
   await button.click();
   await expect(page.getByText("Your account was deleted")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();

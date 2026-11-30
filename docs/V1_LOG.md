@@ -194,23 +194,26 @@ Google sign-in is not set up yet, so these could not be checked against the real
 
 ---
 
-## Where I stopped (end of the session)
+### Phase 7: Privacy and account controls (done)
 
-**Done and committed:** Phases 0 to 6 (plan and setup guide, database and storage, sign-in, saved reviews and history, limits, retention, checklists and sharing). The last full commit before this note is Phase 6 (`5c2d7e2`).
+- **`/privacy`:** a plain-language page: what is stored, for how long (the number comes from the server setting), that documents are sent to the Claude API to be reviewed, that nothing is used for advertising, and how to delete everything. Linked from the footer, the Help menu and the landing page. A "Not legal advice" line sits under the results.
+- **`/settings`:** the account name and email, "Add this browser's saved checklists", "Download all my data" and "Delete my account and all data". Signed out, it asks you to sign in.
+- **Download:** `GET /api/account/export` returns a zip with `data.json` (checklists, reviews, questions, answers, usage records, document list) and the uploaded PDFs. The zip is written by hand in `src/lib/export.ts` (no extra package). Share links are listed without their addresses, so the export never contains a working link.
+- **Delete:** `DELETE /api/account` needs the exact phrase `delete my account`, removes every stored file first, then the sign-in user (the rows go by cascade). If files cannot be removed nothing else is deleted. Usage rows stay as counts with no user attached.
+- **Tests:** `tests/export.test.ts` (zip round trip, names, the exported JSON). `e2e/account.spec.ts` (4 tests): the privacy page, signed-out settings, a download whose zip has the data and the PDFs and no share secret, and deletion (wrong phrase refused, then rows, files and the sign-in are gone). Run 4 times in a row, all passing.
+- **Test fix:** the download test first used a loose `/token/i` check that matched the harmless `inputTokens` field. It now inserts a share link and checks that its secret is absent. The deletion test waits for exactly one confirm box, because in dev mode the panel can exist twice for a moment while the page streams in.
+- **Dev-only notice, not new:** the dev server prints "unstable value `Date.now()` while prerendering" for `/settings`, as it already does for `/history` and `/history/[id]`. It comes from reading the session at request time behind Suspense. I will check that `npm run build` is clean in Phase 10.
 
-**In progress: Phase 7 (privacy and account controls). The code is written but not yet fully verified, and it has not had its own commit or log entry.** This WIP commit holds:
-- `/privacy` (plain-language page, footer on the content pages and the landing page, a Help menu link, and the "Not legal advice" line under the results).
-- `/settings` with "Download all my data" (`GET /api/account/export`, a zip with `data.json` and the PDFs, written by hand in `src/lib/export.ts`, share tokens never included) and "Delete my account and all data" (`DELETE /api/account`: removes every stored file, then the sign-in user, which cascades the rows; usage rows stay with no user attached).
-- `tests/export.test.ts` (unit tests: zip round trip, names, the exported JSON) and `e2e/account.spec.ts` (4 tests).
+---
 
-**Where exactly:** `e2e/account.spec.ts` ran 4 tests: privacy page, signed-out settings, and account deletion **passed**; "Download my data" failed only because my test used a loose `/token/i` check that matched the harmless `inputTokens` field. I changed it to insert a share link and check its secret is absent, but **I stopped before re-running it**. I also stopped a background e2e run midway, then removed the throwaway `e2e-...@example.test` users it left in your Supabase project (6 found, 0 real users touched). Lint and typecheck were clean before the last edit; I did not re-run the full suite.
+## Where I stopped
+
+**Done and committed:** Phases 0 to 7. Unit tests 170 of 170, typecheck clean, lint has one old warning (an unused import in `scripts/rls-test.ts`).
 
 **Next, in order:**
-1. Re-run `scripts/e2e-copy.sh e2e/account.spec.ts` and confirm all 4 pass. If an e2e run hangs on "Timed out waiting for config.webServer", just run it again (it happened once, with nothing else wrong).
-2. Run lint, typecheck and `npm test`, then write the Phase 7 entry in this log and commit it as "V1 phase 7".
-3. Phase 8: owner dashboard (`/admin`, gated by `is_admin` on the server, using `admin_stats()`; aggregates only, a simple chart over time). Include a test that a non-admin gets nothing.
-4. Phase 9: hardening (zod on every input, ownership checks on every route, per-user and per-IP rate limits on uploads and model calls, a test that the secret key and the Anthropic key are not in the client bundle, error pages that leak nothing, a check that logs never contain document content, and the security review written up here).
-5. Phase 10: a final pass over tests (RLS script, unit, the full e2e suite, `npm run build`).
-6. Phase 11: `docs/DEPLOY.md` (finish it), README and `docs/HOW_IT_WORKS.md` updates, the final summary and click-through checklist in this log.
+1. Phase 8: owner dashboard (`/admin`, gated by `is_admin` on the server, using `admin_stats()`; aggregates only, a simple chart over time). Include a test that a non-admin gets nothing.
+2. Phase 9: hardening (zod on every input, ownership checks on every route, per-user and per-IP rate limits on uploads and model calls, a test that the secret key and the Anthropic key are not in the client bundle, error pages that leak nothing, a check that logs never contain document content, and the security review written up here).
+3. Phase 10: a final pass over tests (RLS script, unit, the full e2e suite, `npm run build`).
+4. Phase 11: `docs/DEPLOY.md` (finish it), README and `docs/HOW_IT_WORKS.md` updates, the final summary and click-through checklist in this log.
 
 **Things only you can do or decide (unchanged):** set up Google sign-in (steps 4 to 6 and 9 of `docs/SETUP_SUPABASE.md`). The "Not verified without real Google sign-in" section above lists what could not be tested without it. Also, to make yourself the owner for the dashboard once it exists, set `is_admin` to true on your row in `profiles` (SQL editor), because the app cannot grant it.
