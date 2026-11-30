@@ -101,3 +101,15 @@ test("a running document can be cancelled and run again, and the Cancel button i
   await page.getByRole("button", { name: "Run again" }).first().click();
   await expect(page.locator("[data-cell-status=found]").first()).toBeVisible({ timeout: 30_000 });
 });
+
+test("the accuracy page shows the before and after of the prompt change, with the numbers from the two summary files", async ({ page }) => {
+  await page.goto("/eval");
+  const compare = page.locator("[data-eval-compare]");
+  await expect(compare.getByRole("heading", { name: "Before and after the prompt change" })).toBeVisible();
+  const f1 = compare.getByRole("row", { name: /^F1/ });
+  await expect(f1).toContainText("90.0%");
+  await expect(f1).toContainText("89.0%");
+  await expect(compare.getByRole("row", { name: /^Answers thrown out/ })).toContainText("0");
+  await expect(compare.getByRole("row", { name: /^Answers thrown out/ })).toContainText("3");
+});
+

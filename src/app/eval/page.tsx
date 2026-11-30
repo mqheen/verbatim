@@ -2,10 +2,11 @@ import { BarChart3 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EvalChart } from "@/components/site/EvalChart";
+import { EvalCompare } from "@/components/site/EvalCompare";
 import { PageShell } from "@/components/site/PageShell";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { loadEvalSummary } from "@/lib/eval-summary-file";
+import { loadBaselineSummary, loadEvalSummary } from "@/lib/eval-summary-file";
 import { formatCost } from "@/lib/run-status";
 
 export const metadata: Metadata = {
@@ -25,6 +26,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
 
 export default function EvalPage() {
   const summary = loadEvalSummary();
+  const baseline = loadBaselineSummary();
   return (
     <PageShell>
       <p className="label text-ink">Accuracy</p>
@@ -60,6 +62,7 @@ export default function EvalPage() {
           <div className="mt-6">
             <EvalChart summary={summary} />
           </div>
+          {baseline && <EvalCompare before={baseline} after={summary} />}
           <p className="mt-4 max-w-2xl text-sm text-ink-muted">
             {summary.contracts} contracts × {summary.questionsPerContract} questions is a small sample, so treat the percentages as rough. A case counts as a match when the answer says the clause is present and the lawyers labeled it present.
             {summary.quoteMatchRate !== null && ` Of the correct "found" answers, ${Math.round(summary.quoteMatchRate * 100)}% quoted the labeled clause.`} See <Link href="/how-it-works" className="text-verified-ink underline underline-offset-2">how it works</Link> for the full method.

@@ -433,3 +433,43 @@ Rule: simple by default, details on demand. Nothing was removed; each part is hi
 
      The results view was measured by restoring a saved session, so Lighthouse loads the real results screen. It first scored 65 because of a layout shift of 0.65: the landing page flashed and then jumped to the results, and the setup panel slid shut after the viewer opened. Fixed by hiding the landing page while a saved session restores (a flag set before first paint, with a 3 s safety timeout) and by starting the setup panel collapsed when the viewer is already open. Shift is now 0.11. Lighthouse's note about source maps is a development hint, not a score item.
 - **Also fixed:** running a sample live now clears the old selection so the viewer reopens on the first verified answer of the new run. The e2e helper `tryContractLive` clicks Try a contract and then Run it live, because the mock model is the deterministic one the tests rely on.
+
+---
+
+## Prompt change: whole sentences across line breaks (measured)
+
+**What I changed.** One rule added to the system prompt in `src/lib/model.ts`: quote the whole sentence or clause that gives the answer, not a fragment, and if it runs across line breaks, keep going to its end and copy it as one passage with the line breaks as they appear. The exact-copy rule, the 6-word minimum and the ban on "..." are unchanged, and nothing in `verify.ts` or `eval/cuad.ts` was touched.
+
+**How it was measured.** Real runs of the 12-question contracts checklist on the first 40 CUAD contracts (the runner's fixed order, `--limit 40`), claude-sonnet-5-5, same settings both times, scored after the quote check. Baseline `eval/summary-baseline.json` (before, 2026-11-30), `eval/summary.json` (after, 2026-11-30). Both runs finished all 40 contracts with none failed.
+
+| Measure | Before | After | Change |
+| --- | --- | --- | --- |
+| Precision | 91.4% | 90.8% | -0.6 pts |
+| Recall | 88.7% | 87.3% | -1.5 pts |
+| F1 | 90.0% | 89.0% | -1.0 pts |
+| Accuracy | 91.7% | 90.8% | -0.8 pts |
+| Right clause quoted | 99.4% | 98.9% | -0.6 pts |
+| True positives | 181 | 178 | -3 |
+| False positives | 17 | 18 | +1 |
+| False negatives | 23 | 26 | +3 |
+| True negatives | 259 | 258 | -1 |
+| Quotes kept | 228 | 220 | -8 |
+| Quotes thrown out | 1 | 4 | +3 |
+| Answers thrown out (no real quote) | 0 | 3 | +3 |
+| Cost per contract | $0.0363 | $0.0376 | |
+| Total cost of the run | $1.4505 | $1.5038 | |
+| Seconds per contract | 48.9 | 6.7 | |
+
+**What this shows.** The prompt change did not improve the results on these 40 contracts. It made them slightly worse: F1 fell by 1.0 point, and the quote check threw out 3 answers that the model had claimed (the model's own claims before the check were 181 true positives, the same as the baseline, and 178 after the check). Longer, line-spanning quotes are harder to copy character for character, so more of them failed the exact check. Forty contracts is a small sample and the model is not perfectly repeatable, so a difference of a point could partly be noise, but there is no sign of an improvement. I did not tune the prompt further to chase the number, and the change is left in place so the Accuracy page shows what was actually run.
+
+**About the seconds per contract.** The baseline's 48.9 s average is inflated by network stalls during that run (one contract took 560 s and another 128 s). Treat the two latency figures as not comparable.
+
+**Total eval cost.** $4.2314 across three real runs, all with `--max-cost 7`:
+
+| Run | Cost | Note |
+| --- | --- | --- |
+| Baseline, first attempt | $1.2771 | 33 of 40 contracts finished. 7 failed with "Connection error", so I discarded it and ran again |
+| Baseline, complete | $1.4505 | 40 of 40 |
+| After the prompt change | $1.5038 | 40 of 40 |
+| **Total** | **$4.2314** | **Eval budget left: $10.7686 of $15** |
+

@@ -25,6 +25,7 @@ export const SYSTEM_PROMPT = `You review documents against a checklist. For each
 Rules for quotes:
 - Copy text exactly as it appears in the document, character for character. Do not paraphrase, fix typos, or add words.
 - Each quote must be one continuous passage of at least 6 words. Never use "..." to skip text.
+- Quote the whole sentence or clause that gives the answer, from its first word to its last, not a fragment of it. If the sentence or clause runs across line breaks, do not stop at the break. Keep going to the end of the sentence and copy it as one continuous passage, with the line breaks exactly as they appear in the document.
 - Do not include the [[Page N]] markers in quotes.
 
 Rules for answers:

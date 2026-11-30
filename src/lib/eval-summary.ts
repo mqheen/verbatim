@@ -92,3 +92,42 @@ export function chartRows(s: EvalSummary) {
     claimed: s.claimed[k],
   }));
 }
+
+// A row of the before and after table. Every value comes from one of the two summary files.
+export interface CompareRow {
+  key: string;
+  label: string;
+  before: number | null;
+  after: number | null;
+  kind: "percent" | "count" | "usd" | "seconds";
+  /** Which direction is an improvement, or null when neither is (cost and speed are just reported). */
+  better: "higher" | "lower" | null;
+}
+
+// Before and after a change, on the same checklist. Metrics are the ones after the quote check.
+export function compareSummaries(before: EvalSummary, after: EvalSummary): CompareRow[] {
+  const row = (key: string, label: string, b: number | null, a: number | null, kind: CompareRow["kind"], better: CompareRow["better"]): CompareRow => ({ key, label, before: b, after: a, kind, better });
+  return [
+    row("contracts", "Contracts evaluated", before.contracts, after.contracts, "count", null),
+    row("precision", "Precision", before.verified.precision, after.verified.precision, "percent", "higher"),
+    row("recall", "Recall", before.verified.recall, after.verified.recall, "percent", "higher"),
+    row("f1", "F1", before.verified.f1, after.verified.f1, "percent", "higher"),
+    row("accuracy", "Accuracy", before.verified.accuracy, after.verified.accuracy, "percent", "higher"),
+    row("quoteMatchRate", "Right clause quoted", before.quoteMatchRate, after.quoteMatchRate, "percent", "higher"),
+    row("quotesKept", "Quotes kept", before.quotesKept, after.quotesKept, "count", null),
+    row("quotesDropped", "Quotes thrown out", before.quotesDropped, after.quotesDropped, "count", "lower"),
+    row("unsupportedAnswers", "Answers thrown out", before.unsupportedAnswers, after.unsupportedAnswers, "count", "lower"),
+    row("costPerContract", "Cost per contract", before.costPerContractUsd, after.costPerContractUsd, "usd", null),
+    row("latency", "Seconds per contract", before.avgLatencyMs / 1000, after.avgLatencyMs / 1000, "seconds", null),
+  ];
+}
+
+/** The change from before to after, or null if either is missing. */
+export function delta(r: CompareRow): number | null {
+  return r.before === null || r.after === null ? null : r.after - r.before;
+}
+
+/** Both runs must cover the same number of contracts for the comparison to be fair. */
+export function sameSample(before: EvalSummary, after: EvalSummary): boolean {
+  return before.contracts === after.contracts && before.questionsPerContract === after.questionsPerContract && before.model === after.model;
+}

@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "date": "2026-11-30T23:18:34.168Z",
+  "model": "claude-sonnet-5-5",
+  "contracts": 40,
+  "questionsPerContract": 12,
+  "verified": {
+    "tp": 181,
+    "fp": 17,
+    "fn": 23,
+    "tn": 259,
+    "precision": 0.9141414141414141,
+    "recall": 0.8872549019607843,
+    "f1": 0.900497512437811,
+    "accuracy": 0.9166666666666666
+  },
+  "claimed": {
+    "tp": 181,
+    "fp": 17,
+    "fn": 23,
+    "tn": 259,
+    "precision": 0.9141414141414141,
+    "recall": 0.8872549019607843,
+    "f1": 0.900497512437811,
+    "accuracy": 0.9166666666666666
+  },
+  "quoteMatchRate": 0.994475138121547,
+  "quotesKept": 228,
+  "quotesDropped": 1,
+  "unsupportedAnswers": 0,
+  "failedContracts": 0,
+  "totalCostUsd": 1.4505119999999996,
+  "costPerContractUsd": 0.03626279999999999,
+  "avgLatencyMs": 48926.6
+}
