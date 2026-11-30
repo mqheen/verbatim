@@ -253,14 +253,33 @@ Google sign-in is not set up yet, so these could not be checked against the real
 - `tests/security.test.ts` (7): no client code reaches a server-only module or a secret (checked by walking imports, and I confirmed it fails when I add a forbidden import); secret names appear only in a short list of server files; no secret-looking `NEXT_PUBLIC_` name; server-only markers; no logging anywhere in `src`; every route checks who is asking or is on a public list with a reason; every route that reads input validates it.
 - `e2e/hardening.spec.ts` (8): signed out, every account route answers 401; the cron and share-PDF routes refuse strangers; a second user cannot read, rename, share or delete the first user's review or checklist (404 and nothing changes); bad input gets a short 400 with no internals; hammering a route gets 429 with `Retry-After`; the data download is limited to 5 an hour; the headers are present.
 
+### Phase 10: Tests (done)
+
+Everything below was run at the end, in this order, on the final code of Phases 0 to 9.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` | clean, no warnings (I removed the last one, an unused import in `scripts/rls-test.ts`) |
+| `npm run typecheck` | clean |
+| `npm test` (unit) | 190 of 190 |
+| `npm run db:rls-test` (two real users against your Supabase project, no model calls) | 65 of 65 checks |
+| `npm run build` | succeeds; no warnings or errors in the output |
+| `npm run check:bundle` | scanned 27 files in `.next/static`: no secret value, key-shaped string, secret variable name or database URL. I also proved the scanner can fail: with a variable set to a string I knew was in the bundle, it reported the file and the variable's name (not the value) and exited with an error |
+| `scripts/e2e-copy.sh` (the whole browser suite, mock model, real database) | 62 tests: 61 passed in the full run, and the one that failed was fixed and passed 3 more times in a row (see below). It ran twice in full; the second full run had 61 passing and one failing, a different test each time, both for the reason below |
+
+**What the failures were (all test problems, none in the app).** In `npm run dev` the page can keep a hidden copy of the previous render in the page, so a text locator can match two elements (one hidden). That showed up three times: the delete-account test (Phase 7), the owner dashboard test (Phase 8) and, in the full suite, `limits.spec.ts` and `hardening.spec.ts`. In each I kept the assertion and made the locator specific (wait for exactly one, or look at the visible one). Nothing was skipped, deleted or loosened. **The same thing does not happen in a production build**, and the `Date.now()` notice I mentioned in Phase 7 does not appear in `npm run build` at all, so it is a dev-server message only.
+
+**Covered by the e2e suite in mock mode:** the signed-out sample flow, sign-in (test-only login that cannot run in production), upload and review, reopening from History, asking a new question on a saved review, share and revoke (including bad tokens), account deletion, the data download, limits (12 simultaneous reviews against a limit of 10 gives exactly 10 runs), retention, the owner dashboard, and the hardening checks. **Unit tests cover:** limits, retention, share tokens, data export, admin numbers, rate limits, error filtering and the security checks.
+
+**Test users:** the failed runs left 4 throwaway `e2e-...@example.test` users in your Supabase project (the cleanup step runs after a test, and those tests stopped early). I removed those 4 and nothing else; the project now has 0 users, so the first real sign-in will be the first one. Real API cost of this phase: $0 (mock model only; the Supabase checks use no model).
+
 ---
 
 ## Where I stopped
 
-**Done and committed:** Phases 0 to 9. Unit tests 190 of 190, typecheck clean, lint has one old warning (an unused import in `scripts/rls-test.ts`).
+**Done and committed:** Phases 0 to 10. Unit tests 190 of 190, typecheck clean, lint clean.
 
 **Next, in order:**
-1. Phase 10: a final pass over tests (RLS script, unit, the full e2e suite, `npm run build`).
-2. Phase 11: `docs/DEPLOY.md` (finish it), README and `docs/HOW_IT_WORKS.md` updates, the final summary and click-through checklist in this log.
+1. Phase 11: `docs/DEPLOY.md` (finish it), README and `docs/HOW_IT_WORKS.md` updates, the final summary and click-through checklist in this log.
 
 **Things only you can do or decide (unchanged):** set up Google sign-in (steps 4 to 6 and 9 of `docs/SETUP_SUPABASE.md`). The "Not verified without real Google sign-in" section above lists what could not be tested without it. Also, to make yourself the owner for the dashboard (`/admin`), set `is_admin` to true on your row in `profiles` (SQL editor), because the app cannot grant it.

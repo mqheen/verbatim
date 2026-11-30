@@ -8,7 +8,7 @@
 // It talks to the Supabase project in .env.local. It never calls a model. The throwaway users
 // have emails that start with "e2e-rls-" and end in @example.test.
 import { randomBytes } from "node:crypto";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 
 try {
   process.loadEnvFile(".env.local");

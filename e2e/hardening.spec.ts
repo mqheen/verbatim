@@ -70,7 +70,8 @@ test("one user cannot read, rename, share or delete another user's review or che
   // Still there for the owner, with the original title.
   expect(((await (await page.request.get("/api/checklists")).json()) as { checklists: unknown[] }).checklists).toHaveLength(1);
   await page.goto("/history");
-  await expect(page.getByText("Private review")).toBeVisible();
+  // The dev server can keep a hidden copy of the page in the DOM, so look at the visible one.
+  await expect(page.getByText("Private review").locator("visible=true").first()).toBeVisible();
   expect((await page.request.patch(`/api/reviews/${reviewId}`, { data: { title: "Renamed by me" } })).ok()).toBeTruthy();
 });
 
