@@ -5,7 +5,7 @@ import { refreshReviewStatus, removeFiles } from "@/lib/review-store";
 
 // Delete one document from a review: its stored PDF, then its row and answers.
 export async function DELETE(_request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const a = await requireUser();
+  const a = await requireUser("write");
   if (a instanceof NextResponse) return a;
   const { id } = await ctx.params;
   if (!z.string().uuid().safeParse(id).success) return bad("Bad id.");

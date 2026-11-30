@@ -32,7 +32,7 @@ async function removeAllFiles(userId: string) {
 }
 
 export async function DELETE(request: Request) {
-  const a = await requireUser();
+  const a = await requireUser("write");
   if (a instanceof NextResponse) return a;
   if (!Body.safeParse(await request.json().catch(() => null)).success) return bad('Type "delete my account" to confirm.');
   try {

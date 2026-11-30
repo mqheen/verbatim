@@ -21,7 +21,8 @@ test("twelve simultaneous reviews against a limit of ten: exactly ten run, two a
 
   await page.goto("/usage");
   await expect(page.locator("[data-usage-today]")).toHaveText(/10\s*of 10/);
-  await expect(page.getByText("You have used all of today's allowance.")).toBeVisible();
+  // The dev server can keep a hidden copy of the page in the DOM, so look at the visible one.
+  await expect(page.getByText("You have used all of today's allowance.").locator("visible=true")).toBeVisible();
 });
 
 test("a refused upload in the page says which limit was hit and when it resets", async ({ page }) => {

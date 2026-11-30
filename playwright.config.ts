@@ -23,6 +23,6 @@ export default defineConfig({
         url: `http://localhost:${PORT}`,
         reuseExistingServer: false,
         timeout: 120_000,
-        env: { VERBATIM_MOCK: "1", ANTHROPIC_API_KEY: "", VERBATIM_MOCK_DELAY_MS: "1500", VERBATIM_DEMO: "0", VERBATIM_E2E_AUTH: "1", CRON_SECRET: "e2e-cron-secret-0123456789" },
+        env: { VERBATIM_MOCK: "1", ANTHROPIC_API_KEY: "", VERBATIM_MOCK_DELAY_MS: "1500", VERBATIM_DEMO: "0", VERBATIM_E2E_AUTH: "1", VERBATIM_UPLOAD_PER_IP: "100000", CRON_SECRET: "e2e-cron-secret-0123456789" },
       },
 });

@@ -212,15 +212,55 @@ Google sign-in is not set up yet, so these could not be checked against the real
 - **Tests:** `tests/admin-stats.test.ts` (6 unit tests: totals, cost per document, no billed documents, the 30-day series including month and year boundaries, a wrong shape refused, small amounts). `e2e/admin-dashboard.spec.ts` (3 tests): signed out gets the not-found page and no numbers; a signed-in non-admin gets the same; an admin sees all six totals and the chart, and the page holds no email. Run 3 times in a row, all passing. The e2e admin test promotes its own throwaway user, and it adds no usage rows, so your real numbers are not touched.
 - **Same dev-only quirk as Phase 7:** in `npm run dev` the page can exist twice in the DOM for a moment while it streams in, so the tests wait for exactly one copy. To check in Phase 10 with a production build.
 
+### Phase 9: Hardening (done)
+
+**What I changed**
+- **Rate limits for signed-in actions** (`src/lib/action-limits.ts`): uploads 60 per user per 10 minutes (reading a PDF with `/api/inspect` counts too, so about 30 documents) and 200 per address per 10 minutes (`VERBATIM_UPLOAD_PER_IP`); saves, renames, deletes and share changes 60 per user per minute; the data download 5 per user per hour. A refused request gets 429 with `Retry-After` and a plain message, and a refused request counts for nothing. These are in memory (one set per server instance), so they protect the server, not the bill. **The bill is protected by the database quota from Phase 4**, which is exact. Signed-out sample runs keep the per-address limiter and the global daily cap.
+- **No internals in error messages** (`src/lib/public-error.ts`): the review and inspect routes used to send any error's text to the page. Now our own messages (limits, "Could not save the review.", an unreadable PDF) pass through, and anything else (a database error, a model SDK error) becomes "Something went wrong while reviewing this document. Try again in a moment." A missing model key says the site is not set up, without naming the variable. The same sanitised text is what gets stored on a failed document.
+- **Share revoke** now checks the exact token shape (43 URL-safe characters) before touching the database.
+- **Security headers on every response:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer`, a `Permissions-Policy` that turns off camera, microphone, location and payment.
+- **A bundle scanner** (`npm run check:bundle`, after a build): fails if the value of any secret in the environment, a key-shaped string (`sb_secret_`, `sk-ant-`), a secret variable's name or a database URL with a password is in `.next/static`. It prints where, never the secret.
+
+**Review of every route (all 16 route handlers)**
+
+| Route | Who may call | Input check | Ownership |
+| --- | --- | --- | --- |
+| `/api/checklists` GET, POST, DELETE | signed in | zod + checklist schema, max 50 | RLS (own rows only) |
+| `/api/reviews` POST | signed in | zod + title + checklist schema | creates under the caller's id |
+| `/api/reviews/[id]` PATCH, DELETE | signed in | uuid, title | RLS; wrong owner gets 404 |
+| `/api/documents/[id]` DELETE | signed in | uuid | RLS; 404 |
+| `/api/shares` GET, POST, DELETE | signed in | zod, token shape | review must be the caller's (404); max 10 active links; token made on the server |
+| `/api/account` DELETE, `/api/account/export` GET | signed in | exact phrase | the caller's own id only |
+| `/api/review` POST | samples: anyone (per-address limiter and global cap); uploads and saved documents: signed in | file size, uuid, checklist schema | the review and document are read as the caller (RLS) |
+| `/api/inspect` POST | signed in | file size, PDF parse | none needed (nothing is stored) |
+| `/api/cron/retention` GET | `CRON_SECRET`, constant-time compare, refuses when unset or short | none | n/a |
+| `/s/[token]/pdf/[docId]` GET | the share token | token shape, uuid | the document must belong to the shared review and have the PDF opt-in |
+| `/api/samples/[name]`, `/api/config` | anyone | fixed list / none | public data only |
+| `/auth/callback`, `/auth/signout` | anyone | redirect target limited to this site | n/a |
+| `/auth/test-login` | nobody outside e2e (404 unless `VERBATIM_E2E_AUTH=1`; never on Vercel or a production build) | n/a | only removes `e2e-...@example.test` users |
+
+**Findings, and what I did**
+1. **Fixed:** raw error text could reach the page (see above).
+2. **Fixed:** no limits on signed-in request volume (see above).
+3. **Fixed:** share revoke only checked the token's length.
+4. **Checked, no change needed:** the secret-key client is imported only by server code; no browser file can reach it, a secret, or the model client (a test walks every import chain from every client component). Nothing in `src` writes to a log at all, so a log cannot hold document content or a name. Every `NEXT_PUBLIC_` variable is a public one.
+5. **Known limitation, not fixed: no Content-Security-Policy.** A useful one needs a per-request nonce for Next.js's own scripts, which costs static rendering of the pages. The risks a CSP reduces (injected script) are lowered here by React's escaping, no `dangerouslySetInnerHTML` on user text, and shared pages that render only plain text. Worth adding later if the site grows.
+6. **Known limitation: the in-memory rate limits do not span serverless instances** (as in Phase 4). Set a spend limit in the Anthropic console, as the deploy guide says.
+7. **Known limitation: a share link is a bearer token.** Anyone who has the address can read the shared review until it is revoked or expires. That is the design, and the page says so; links can expire and be revoked, and are capped at 10 per review.
+
+**Tests added**
+- `tests/hardening.test.ts` (7): the limiter (allowance, wait time, sliding, per key), the rules and their settings, the wait message, and the error filter (our messages pass; database, SDK and connection errors are replaced; the key name is not shown).
+- `tests/security.test.ts` (7): no client code reaches a server-only module or a secret (checked by walking imports, and I confirmed it fails when I add a forbidden import); secret names appear only in a short list of server files; no secret-looking `NEXT_PUBLIC_` name; server-only markers; no logging anywhere in `src`; every route checks who is asking or is on a public list with a reason; every route that reads input validates it.
+- `e2e/hardening.spec.ts` (8): signed out, every account route answers 401; the cron and share-PDF routes refuse strangers; a second user cannot read, rename, share or delete the first user's review or checklist (404 and nothing changes); bad input gets a short 400 with no internals; hammering a route gets 429 with `Retry-After`; the data download is limited to 5 an hour; the headers are present.
+
 ---
 
 ## Where I stopped
 
-**Done and committed:** Phases 0 to 8. Unit tests 176 of 176, typecheck clean, lint has one old warning (an unused import in `scripts/rls-test.ts`).
+**Done and committed:** Phases 0 to 9. Unit tests 190 of 190, typecheck clean, lint has one old warning (an unused import in `scripts/rls-test.ts`).
 
 **Next, in order:**
-1. Phase 9: hardening (zod on every input, ownership checks on every route, per-user and per-IP rate limits on uploads and model calls, a test that the secret key and the Anthropic key are not in the client bundle, error pages that leak nothing, a check that logs never contain document content, and the security review written up here).
-2. Phase 10: a final pass over tests (RLS script, unit, the full e2e suite, `npm run build`).
-3. Phase 11: `docs/DEPLOY.md` (finish it), README and `docs/HOW_IT_WORKS.md` updates, the final summary and click-through checklist in this log.
+1. Phase 10: a final pass over tests (RLS script, unit, the full e2e suite, `npm run build`).
+2. Phase 11: `docs/DEPLOY.md` (finish it), README and `docs/HOW_IT_WORKS.md` updates, the final summary and click-through checklist in this log.
 
 **Things only you can do or decide (unchanged):** set up Google sign-in (steps 4 to 6 and 9 of `docs/SETUP_SUPABASE.md`). The "Not verified without real Google sign-in" section above lists what could not be tested without it. Also, to make yourself the owner for the dashboard (`/admin`), set `is_admin` to true on your row in `profiles` (SQL editor), because the app cannot grant it.

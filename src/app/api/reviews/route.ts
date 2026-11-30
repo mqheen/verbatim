@@ -10,7 +10,7 @@ const Body = z.object({ title: z.unknown(), checklist: z.unknown() });
 // Starts a saved review for the signed-in user. Each document then adds itself to it as it
 // finishes (POST /api/review with the review id).
 export async function POST(request: Request) {
-  const a = await requireUser();
+  const a = await requireUser("write");
   if (a instanceof NextResponse) return a;
   const body = Body.safeParse(await request.json().catch(() => null));
   if (!body.success) return bad("Send a title and a checklist.");

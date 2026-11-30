@@ -20,7 +20,7 @@ const Body = z.object({ checklist: z.unknown().optional(), checklists: z.array(z
 
 // POST { checklist } saves one (same name replaces); POST { checklists: [...] } imports several.
 export async function POST(request: Request) {
-  const a = await requireUser();
+  const a = await requireUser("write");
   if (a instanceof NextResponse) return a;
   const parsed = Body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return bad("Send a checklist.");
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const a = await requireUser();
+  const a = await requireUser("write");
   if (a instanceof NextResponse) return a;
   const id = new URL(request.url).searchParams.get("id") ?? "";
   if (!z.string().uuid().safeParse(id).success) return bad("Bad id.");

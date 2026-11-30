@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { bad, requireUser } from "@/lib/api-auth";
-import { expiryFromDays, newShareToken } from "@/lib/share";
+import { expiryFromDays, isValidTokenShape, newShareToken } from "@/lib/share";
 import { adminSupabase } from "@/lib/supabase/admin";
 
 const MAX_LINKS_PER_REVIEW = 10;
@@ -27,7 +27,7 @@ export async function GET(request: Request) {
 // Make a link. The token is made here, on the server, from a secure random source (the database
 // will not let a client choose one), and only for a review the caller owns.
 export async function POST(request: Request) {
-  const a = await requireUser();
+  const a = await requireUser("write");
   if (a instanceof NextResponse) return a;
   const body = Create.safeParse(await request.json().catch(() => null));
   if (!body.success) return bad("Choose what to share.");
@@ -50,10 +50,10 @@ export async function POST(request: Request) {
 
 // Revoke: the link stops working at once.
 export async function DELETE(request: Request) {
-  const a = await requireUser();
+  const a = await requireUser("write");
   if (a instanceof NextResponse) return a;
   const token = new URL(request.url).searchParams.get("token") ?? "";
-  if (token.length < 32 || token.length > 64) return bad("Bad link.");
+  if (!isValidTokenShape(token)) return bad("Bad link.");
   const { data, error } = await a.supabase.from("share_links").update({ revoked_at: new Date().toISOString() }).eq("token", token).is("revoked_at", null).select("token");
   if (error) return bad("Could not revoke the link.", 500, "db_error");
   if (!data?.length) return bad("Link not found.", 404, "not_found");

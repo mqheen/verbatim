@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
     "db:migrate": "tsx scripts/migrate.ts",
-    "db:rls-test": "tsx scripts/rls-test.ts"
+    "db:rls-test": "tsx scripts/rls-test.ts",
+    "check:bundle": "tsx scripts/check-bundle.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.4.0",

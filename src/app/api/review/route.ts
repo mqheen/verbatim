@@ -3,11 +3,13 @@ import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { checkIpUpload, waitMessage } from "@/lib/action-limits";
 import { requireUser } from "@/lib/api-auth";
 import { parseChecklist } from "@/lib/checklist-io";
 import { MockClient } from "@/lib/mock";
 import { AnthropicClient, type ModelClient } from "@/lib/model";
 import { pdfToPages } from "@/lib/pdf";
+import { publicError } from "@/lib/public-error";
 import { checkDocument, claimMessage, limitsFromEnv } from "@/lib/limits";
 import { failUsage, finishUsage, linkUsage, claimSlot, releaseUsage } from "@/lib/quota";
 import { clientIp, isDemo, limitConfig, limitMessage, RateLimiter } from "@/lib/ratelimit";
@@ -62,8 +64,15 @@ export async function POST(req: Request) {
     // Who is asking. In demo mode nobody uploads. With accounts set up, only signed-in people do.
     let account: { supabase: SupabaseClient; userId: string } | null = null;
     if (authConfigured() && !demo) {
-      const a = await requireUser();
-      if (!(a instanceof NextResponse)) account = { supabase: a.supabase, userId: a.user.id };
+      const a = await requireUser("upload");
+      if (a instanceof NextResponse) {
+        // Not signed in is handled below (samples only). Too many requests is refused here.
+        if (a.status === 429) return a;
+      } else {
+        const ip = checkIpUpload(clientIp(req.headers));
+        if (!ip.ok) return json({ error: waitMessage(ip.retryAfterSec), code: "rate_limited" }, 429, { "Retry-After": String(ip.retryAfterSec) });
+        account = { supabase: a.supabase, userId: a.user.id };
+      }
     }
     const samplesOnly = demo || (authConfigured() && !account);
 
@@ -192,7 +201,8 @@ export async function POST(req: Request) {
           }
           send({ type: "done", review, pages, mock, documentId, reviewId: documentId ? (reviewId ?? undefined) : undefined });
         } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
+          // Our own refusals are shown as written; anything else is replaced, so internals never reach the page.
+          const message = err instanceof LimitError ? err.message : publicError(err);
           // A call that failed before reaching the model costs nothing and is released. One that
           // reached the model still counts, because the request was made.
           if (usageId) {
@@ -223,7 +233,6 @@ export async function POST(req: Request) {
     });
     return new Response(stream, { headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" } });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return Response.json({ error: message }, { status: 500 });
+    return Response.json({ error: publicError(err) }, { status: 500 });
   }
 }

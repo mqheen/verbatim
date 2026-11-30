@@ -8,7 +8,7 @@ const Id = z.string().uuid();
 
 // Rename a review. Runs as the user, so row level security is what makes it theirs alone.
 export async function PATCH(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const a = await requireUser();
+  const a = await requireUser("write");
   if (a instanceof NextResponse) return a;
   const { id } = await ctx.params;
   if (!Id.safeParse(id).success) return bad("Bad id.");
@@ -24,7 +24,7 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
 // Delete a review for real: its stored PDFs first, then its rows (documents, answers and share
 // links go with it). If the files can not be removed, the rows stay, so nothing is left orphaned.
 export async function DELETE(_request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const a = await requireUser();
+  const a = await requireUser("write");
   if (a instanceof NextResponse) return a;
   const { id } = await ctx.params;
   if (!Id.safeParse(id).success) return bad("Bad id.");

@@ -12,7 +12,7 @@ export const maxDuration = 120;
 const MAX_BYTES = 300 * 1024 * 1024; // keeps the zip in memory sensible
 
 export async function GET() {
-  const a = await requireUser();
+  const a = await requireUser("export");
   if (a instanceof NextResponse) return a;
   const { supabase, user } = a;
 
