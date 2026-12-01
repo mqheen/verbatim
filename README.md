@@ -61,7 +61,13 @@ The in-app explainer is at `/how-it-works`, and [`docs/HOW_IT_WORKS.md`](docs/HO
 - how many quotes and answers the check threw out
 - cost and latency per contract
 
-Results: not run yet. After a real run, `eval/summary.json` (small, safe to commit) holds the headline numbers, and the `/eval` page shows them. With no summary file, that page says so instead of showing anything.
+Results (a real run on the first 40 contracts of CUAD's test split, 12 questions each, claude-sonnet-5-5, 2026-11-30): precision 91.4%, recall 88.7%, F1 90.0% after the quote check, at about $0.036 per contract. The quote check threw out 0 answers and 1 quote on this run, and 99.4% of correct "found" answers quoted the labeled clause. Forty contracts is a small sample, so treat these as rough.
+
+Two experiments were run on the same 40 contracts and are shown on the `/eval` page:
+- **Tried and reverted:** adding a prompt rule to quote whole sentences across line breaks lowered F1 to 89.0% and led the check to throw out 3 answers, so the prompt was put back.
+- **Haiku 5.5 against Sonnet 5.5:** Haiku costs about $0.0025 per contract (14 times cheaper) but its precision is 79.1% against 91.4%, so F1 is 84.5% against 90.0%.
+
+`eval/summary.json` (small, safe to commit) holds the headline run, and the `/eval` page reads it together with `eval/summary-prompt-experiment.json` and `eval/summary-haiku.json`. With no summary file, that page says so instead of showing anything.
 
 ## Run it locally
 

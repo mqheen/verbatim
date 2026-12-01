@@ -436,11 +436,11 @@ Rule: simple by default, details on demand. Nothing was removed; each part is hi
 
 ---
 
-## Prompt change: whole sentences across line breaks (measured)
+## Prompt change: whole sentences across line breaks (tried and reverted)
 
 **What I changed.** One rule added to the system prompt in `src/lib/model.ts`: quote the whole sentence or clause that gives the answer, not a fragment, and if it runs across line breaks, keep going to its end and copy it as one passage with the line breaks as they appear. The exact-copy rule, the 6-word minimum and the ban on "..." are unchanged, and nothing in `verify.ts` or `eval/cuad.ts` was touched.
 
-**How it was measured.** Real runs of the 12-question contracts checklist on the first 40 CUAD contracts (the runner's fixed order, `--limit 40`), claude-sonnet-5-5, same settings both times, scored after the quote check. Baseline `eval/summary-baseline.json` (before, 2026-11-30), `eval/summary.json` (after, 2026-11-30). Both runs finished all 40 contracts with none failed.
+**How it was measured.** Real runs of the 12-question contracts checklist on the first 40 CUAD contracts (the runner's fixed order, `--limit 40`), claude-sonnet-5-5, same settings both times, scored after the quote check. Baseline `eval/summary.json` (before, 2026-11-30) and `eval/summary-prompt-experiment.json` (after, 2026-11-30). Both runs finished all 40 contracts with none failed.
 
 | Measure | Before | After | Change |
 | --- | --- | --- | --- |
@@ -460,7 +460,7 @@ Rule: simple by default, details on demand. Nothing was removed; each part is hi
 | Total cost of the run | $1.4505 | $1.5038 | |
 | Seconds per contract | 48.9 | 6.7 | |
 
-**What this shows.** The prompt change did not improve the results on these 40 contracts. It made them slightly worse: F1 fell by 1.0 point, and the quote check threw out 3 answers that the model had claimed (the model's own claims before the check were 181 true positives, the same as the baseline, and 178 after the check). Longer, line-spanning quotes are harder to copy character for character, so more of them failed the exact check. Forty contracts is a small sample and the model is not perfectly repeatable, so a difference of a point could partly be noise, but there is no sign of an improvement. I did not tune the prompt further to chase the number, and the change is left in place so the Accuracy page shows what was actually run.
+**What this shows.** The prompt change did not improve the results on these 40 contracts. It made them slightly worse: F1 fell by 1.0 point, and the quote check threw out 3 answers that the model had claimed (the model's own claims before the check were 181 true positives, the same as the baseline, and 178 after the check). Longer, line-spanning quotes are harder to copy character for character, so more of them failed the exact check. Forty contracts is a small sample and the model is not perfectly repeatable, so a difference of a point could partly be noise, but there is no sign of an improvement. I did not tune the prompt further to chase the number. **The change was reverted** (`src/lib/model.ts` is back to the prompt of the baseline run), so the current result is the baseline. The Accuracy page shows the baseline as the current result and this run as "tried and reverted", with both sets of numbers. The files are `eval/summary.json` (current prompt) and `eval/summary-prompt-experiment.json` (the experiment); the baseline used to be called `eval/summary-baseline.json`.
 
 **About the seconds per contract.** The baseline's 48.9 s average is inflated by network stalls during that run (one contract took 560 s and another 128 s). Treat the two latency figures as not comparable.
 
@@ -472,4 +472,38 @@ Rule: simple by default, details on demand. Nothing was removed; each part is hi
 | Baseline, complete | $1.4505 | 40 of 40 |
 | After the prompt change | $1.5038 | 40 of 40 |
 | **Total** | **$4.2314** | **Eval budget left: $10.7686 of $15** |
+
+---
+
+## Haiku 5.5 against Sonnet 5.5 (measured)
+
+**What I did.** The same 40 contracts, the same 12-question checklist, the same (reverted, current) prompt and the same settings, with `--model claude-haiku-5-5 --max-cost 3`. Sonnet is the current-prompt baseline run above. Both finished all 40 contracts with none failed.
+
+**The price.** I looked it up in the Anthropic docs (https://platform.claude.com/docs/en/models/haiku-5-5/overview) before the run and added it to `src/lib/pricing.ts`: $0.10 per million input tokens and $0.50 per million output tokens for prompts up to 100,000 tokens, and $0.50 and $2.50 above that. This is the only model with a size tier, so `costUsd` now supports one (the higher rate applies to the whole request when the prompt is over the line, which is the cautious reading). No contract in this run was near the line. Unit tests cover the tier (`tests/pricing.test.ts`).
+
+| Measure | Sonnet 5.5 | Haiku 5.5 | Change |
+| --- | --- | --- | --- |
+| Precision, after the quote check | 91.4% | 79.1% | -12.4 pts |
+| Recall, after the quote check | 88.7% | 90.7% | +2.0 pts |
+| F1, after the quote check | 90.0% | 84.5% | -5.6 pts |
+| Precision, model's raw claims | 91.4% | 78.8% | -12.6 pts |
+| Recall, model's raw claims | 88.7% | 91.2% | +2.5 pts |
+| F1, model's raw claims | 90.0% | 84.5% | -5.5 pts |
+| Answers thrown out | 0 | 2 | +2 |
+| Quotes dropped | 1 | 3 | +2 |
+| Quotes kept | 228 | 271 | +43 |
+| Cost per contract | $0.0363 | $0.0025 | |
+| Total cost of the run | $1.4505 | $0.1010 | |
+| Seconds per contract | 48.9 | 9.8 | |
+
+"Answers thrown out" and "quotes dropped" are what the quote check does, so they exist only after the check. The raw-claims rows are the model's answers before the check.
+
+**What this shows.**
+- Haiku is about 14 times cheaper per contract ($0.0025 against $0.0363), but its precision is 12 points lower: it says a clause is present when the lawyers did not label one (49 false positives against 17 after the check). Its recall is a little higher (90.7% against 88.7%). Net F1 is 5.6 points lower.
+- The quote check helped Haiku a little: 2 answers it claimed were thrown out because no quote was real, so the claimed false positives fell from 50 to 49. The check cannot fix the main weakness, because most of Haiku's false positives come with a real quote from the contract that simply does not answer the question. That is the case the check is not built to catch.
+- Sonnet's seconds per contract is inflated by network stalls during that run (one contract took 560 s), so do not read the speed difference as real. Haiku is faster, but this run does not measure by how much.
+- Forty contracts is a small sample. Treat the gap in precision as real in direction and rough in size.
+- I did not change the production model. The app still defaults to Sonnet 5.5 (`REVIEW_MODEL`).
+
+**Total eval cost so far: $4.3324** across four real runs (the three Sonnet runs above at $4.2314, and Haiku at $0.1010). Eval budget left: $10.6676 of $15.
 

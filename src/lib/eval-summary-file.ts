@@ -10,9 +10,14 @@ export function loadEvalSummary(): EvalSummary | null {
   return load("summary.json");
 }
 
-// The run made before the prompt change (eval/summary-baseline.json), if there is one.
-export function loadBaselineSummary(): EvalSummary | null {
-  return load("summary-baseline.json");
+// The prompt experiment that was tried and reverted (eval/summary-prompt-experiment.json), if present.
+export function loadExperimentSummary(): EvalSummary | null {
+  return load("summary-prompt-experiment.json");
+}
+
+// The same contracts reviewed with Haiku (eval/summary-haiku.json), if present.
+export function loadHaikuSummary(): EvalSummary | null {
+  return load("summary-haiku.json");
 }
 
 function load(name: string): EvalSummary | null {

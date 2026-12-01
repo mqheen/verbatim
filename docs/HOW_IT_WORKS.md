@@ -138,6 +138,8 @@ The accuracy rule does not change with accounts: a saved answer is only ever one
 - **Verified vs claimed.** "Claimed" counts what the model said before the quote check. Comparing the two shows what the check changes: it should lower false positives, and it can lower recall if the model's quote is slightly off.
 - **Right clause quoted.** For correct "found" answers, at least half the quote's words must be inside a labeled span. A real sentence from the wrong section doesn't count.
 
+**What the runs found (40 contracts, 12 questions each, 2026-11-30).** Sonnet 5.5 with the current prompt: precision 91.4%, recall 88.7%, F1 90.0%, and the quote check changed nothing in the headline numbers (claimed and verified were equal), because every claimed answer that was a true positive had a quote that passed. Two experiments are kept on the Accuracy page as honest results, not as wins: asking for whole-sentence quotes made it slightly worse (F1 89.0%, 3 answers thrown out), and Haiku 5.5 is 14 times cheaper per contract but much less precise (79.1%). The full tables are in `docs/REVAMP_LOG.md`.
+
 **Limits to say out loud:**
 - CUAD labels are spans for clause types, and the checklist questions are phrased as questions. The mapping is close but not identical. For example, CUAD's "Cap On Liability" label covers any clause about the cap.
 - The quote-match threshold (half the words) is a choice. You can report results at other thresholds.

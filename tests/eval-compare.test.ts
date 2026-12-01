@@ -55,3 +55,17 @@ test("a comparison is only fair on the same contracts, questions and model", () 
   assert.equal(sameSample(summary(), summary({ contracts: 33 })), false);
   assert.equal(sameSample(summary(), summary({ model: "claude-opus-5-5" })), false);
 });
+
+import { compareModels } from "../src/lib/eval-summary";
+
+test("two models are compared after the quote check and from the raw claims, separately", () => {
+  const sonnet = summary({ verified: m(0.9, 0.8), claimed: m(0.92, 0.82), unsupportedAnswers: 1, quotesDropped: 4 });
+  const haiku = summary({ model: "claude-haiku-5-5", verified: m(0.7, 0.6), claimed: m(0.8, 0.7), unsupportedAnswers: 9, quotesDropped: 20 });
+  const by = Object.fromEntries(compareModels(sonnet, haiku).map((r) => [r.key, r]));
+  assert.deepEqual([by["v-precision"].before, by["v-precision"].after], [0.9, 0.7]);
+  assert.deepEqual([by["c-precision"].before, by["c-precision"].after], [0.92, 0.8]);
+  assert.deepEqual([by["c-recall"].before, by["c-recall"].after], [0.82, 0.7]);
+  assert.deepEqual([by.unsupportedAnswers.before, by.unsupportedAnswers.after], [1, 9]);
+  assert.deepEqual([by.quotesDropped.before, by.quotesDropped.after], [4, 20]);
+  assert.equal(sameSample(sonnet, haiku), false, "different models are not the same sample");
+});

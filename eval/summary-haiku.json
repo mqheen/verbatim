@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "date": "2026-12-01T00:02:48.439Z",
+  "model": "claude-haiku-5-5",
+  "contracts": 40,
+  "questionsPerContract": 12,
+  "verified": {
+    "tp": 185,
+    "fp": 49,
+    "fn": 19,
+    "tn": 227,
+    "precision": 0.7905982905982906,
+    "recall": 0.9068627450980392,
+    "f1": 0.8447488584474886,
+    "accuracy": 0.8583333333333333
+  },
+  "claimed": {
+    "tp": 186,
+    "fp": 50,
+    "fn": 18,
+    "tn": 226,
+    "precision": 0.788135593220339,
+    "recall": 0.9117647058823529,
+    "f1": 0.8454545454545455,
+    "accuracy": 0.8583333333333333
+  },
+  "quoteMatchRate": 0.972972972972973,
+  "quotesKept": 271,
+  "quotesDropped": 3,
+  "unsupportedAnswers": 2,
+  "failedContracts": 0,
+  "totalCostUsd": 0.10102910000000001,
+  "costPerContractUsd": 0.0025257275000000004,
+  "avgLatencyMs": 9761.5
+}

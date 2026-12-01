@@ -122,6 +122,27 @@ export function compareSummaries(before: EvalSummary, after: EvalSummary): Compa
   ];
 }
 
+// Two models on the same contracts, side by side. The metrics are given twice: after the quote
+// check (what a person would see) and from the model's raw claims (before the check). "Answers
+// thrown out" and "quotes thrown out" only exist after the check, since they are what it does.
+export function compareModels(a: EvalSummary, b: EvalSummary): CompareRow[] {
+  const row = (key: string, label: string, x: number | null, y: number | null, kind: CompareRow["kind"], better: CompareRow["better"]): CompareRow => ({ key, label, before: x, after: y, kind, better });
+  return [
+    row("contracts", "Contracts evaluated", a.contracts, b.contracts, "count", null),
+    row("v-precision", "Precision, after the quote check", a.verified.precision, b.verified.precision, "percent", "higher"),
+    row("v-recall", "Recall, after the quote check", a.verified.recall, b.verified.recall, "percent", "higher"),
+    row("v-f1", "F1, after the quote check", a.verified.f1, b.verified.f1, "percent", "higher"),
+    row("c-precision", "Precision, model's raw claims", a.claimed.precision, b.claimed.precision, "percent", "higher"),
+    row("c-recall", "Recall, model's raw claims", a.claimed.recall, b.claimed.recall, "percent", "higher"),
+    row("c-f1", "F1, model's raw claims", a.claimed.f1, b.claimed.f1, "percent", "higher"),
+    row("unsupportedAnswers", "Answers thrown out", a.unsupportedAnswers, b.unsupportedAnswers, "count", "lower"),
+    row("quotesDropped", "Quotes dropped", a.quotesDropped, b.quotesDropped, "count", "lower"),
+    row("quotesKept", "Quotes kept", a.quotesKept, b.quotesKept, "count", null),
+    row("costPerContract", "Cost per contract", a.costPerContractUsd, b.costPerContractUsd, "usd", null),
+    row("latency", "Seconds per contract", a.avgLatencyMs / 1000, b.avgLatencyMs / 1000, "seconds", null),
+  ];
+}
+
 /** The change from before to after, or null if either is missing. */
 export function delta(r: CompareRow): number | null {
   return r.before === null || r.after === null ? null : r.after - r.before;
@@ -129,5 +150,10 @@ export function delta(r: CompareRow): number | null {
 
 /** Both runs must cover the same number of contracts for the comparison to be fair. */
 export function sameSample(before: EvalSummary, after: EvalSummary): boolean {
-  return before.contracts === after.contracts && before.questionsPerContract === after.questionsPerContract && before.model === after.model;
+  return sameContracts(before, after) && before.model === after.model;
+}
+
+/** The same number of contracts and questions (the runner always takes them in the same order). */
+export function sameContracts(a: EvalSummary, b: EvalSummary): boolean {
+  return a.contracts === b.contracts && a.questionsPerContract === b.questionsPerContract;
 }

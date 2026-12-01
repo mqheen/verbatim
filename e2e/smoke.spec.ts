@@ -102,14 +102,28 @@ test("a running document can be cancelled and run again, and the Cancel button i
   await expect(page.locator("[data-cell-status=found]").first()).toBeVisible({ timeout: 30_000 });
 });
 
-test("the accuracy page shows the before and after of the prompt change, with the numbers from the two summary files", async ({ page }) => {
+test("the accuracy page shows the current result, and the reverted prompt experiment with both sets of numbers", async ({ page }) => {
   await page.goto("/eval");
-  const compare = page.locator("[data-eval-compare]");
-  await expect(compare.getByRole("heading", { name: "Before and after the prompt change" })).toBeVisible();
-  const f1 = compare.getByRole("row", { name: /^F1/ });
+  // The current result is the run with the current prompt.
+  await expect(page.getByText("Contracts evaluated").first()).toBeVisible();
+  const experiment = page.locator("[data-eval-compare]");
+  await expect(experiment.getByRole("heading", { name: "Tried and reverted: quoting whole sentences" })).toBeVisible();
+  const f1 = experiment.getByRole("row", { name: /^F1/ });
   await expect(f1).toContainText("90.0%");
   await expect(f1).toContainText("89.0%");
-  await expect(compare.getByRole("row", { name: /^Answers thrown out/ })).toContainText("0");
-  await expect(compare.getByRole("row", { name: /^Answers thrown out/ })).toContainText("3");
+  const thrown = experiment.getByRole("row", { name: /^Answers thrown out/ });
+  await expect(thrown).toContainText("0");
+  await expect(thrown).toContainText("3");
 });
 
+test("the accuracy page compares Haiku with Sonnet, after the quote check and from the raw claims", async ({ page }) => {
+  await page.goto("/eval");
+  const models = page.locator("[data-eval-models]");
+  await expect(models.getByRole("heading", { name: /claude-haiku-5-5 against claude-sonnet-5-5/ })).toBeVisible();
+  const precision = models.getByRole("row", { name: /^Precision, after the quote check/ });
+  await expect(precision).toContainText("91.4%");
+  await expect(precision).toContainText("79.1%");
+  await expect(models.getByRole("row", { name: /^Precision, model's raw claims/ })).toContainText("78.8%");
+  await expect(models.getByRole("row", { name: /^Answers thrown out/ })).toContainText("2");
+  await expect(models.getByRole("row", { name: /^Quotes dropped/ })).toContainText("3");
+});

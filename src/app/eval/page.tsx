@@ -3,10 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EvalChart } from "@/components/site/EvalChart";
 import { EvalCompare } from "@/components/site/EvalCompare";
+import { compareModels, compareSummaries, sameContracts, sameSample } from "@/lib/eval-summary";
 import { PageShell } from "@/components/site/PageShell";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { loadBaselineSummary, loadEvalSummary } from "@/lib/eval-summary-file";
+import { loadEvalSummary, loadExperimentSummary, loadHaikuSummary } from "@/lib/eval-summary-file";
 import { formatCost } from "@/lib/run-status";
 
 export const metadata: Metadata = {
@@ -26,7 +27,8 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
 
 export default function EvalPage() {
   const summary = loadEvalSummary();
-  const baseline = loadBaselineSummary();
+  const experiment = loadExperimentSummary();
+  const haiku = loadHaikuSummary();
   return (
     <PageShell>
       <p className="label text-ink">Accuracy</p>
@@ -62,7 +64,40 @@ export default function EvalPage() {
           <div className="mt-6">
             <EvalChart summary={summary} />
           </div>
-          {baseline && <EvalCompare before={baseline} after={summary} />}
+          {experiment && (
+            <EvalCompare
+              tag="data-eval-compare"
+              id="experiment-h"
+              heading="Tried and reverted: quoting whole sentences"
+              intro={
+                <p>
+                  An experiment on the same {summary.contracts} contracts and {summary.questionsPerContract} questions with {summary.model}. One rule was added to the prompt: quote the whole sentence or clause, even across line breaks. It did not help, so the prompt was put back. The results above are the current prompt. Both runs are scored after the quote check.
+                </p>
+              }
+              rows={compareSummaries(summary, experiment)}
+              beforeLabel={`Current prompt (${summary.date.slice(0, 10)})`}
+              afterLabel={`With the extra rule (${experiment.date.slice(0, 10)})`}
+              warning={sameSample(summary, experiment) ? undefined : "These two runs did not cover the same contracts, so the difference is not a fair comparison."}
+              footnote={<p>{summary.contracts} contracts is a small sample, and the model is not perfectly repeatable, so small differences can be noise. Seconds per contract include any network stalls during a run, so compare them with care.</p>}
+            />
+          )}
+          {haiku && (
+            <EvalCompare
+              tag="data-eval-models"
+              id="models-h"
+              heading={`${haiku.model} against ${summary.model}`}
+              intro={
+                <p>
+                  The same {summary.contracts} contracts and the same prompt, reviewed by two models. Each metric is shown two ways: after the quote check, which is what a person would see, and from the model&apos;s raw claims before the check. Answers and quotes can only be thrown out by the check, so those rows have no raw version.
+                </p>
+              }
+              rows={compareModels(summary, haiku)}
+              beforeLabel={summary.model}
+              afterLabel={haiku.model}
+              warning={sameContracts(summary, haiku) ? undefined : "These two runs did not cover the same number of contracts, so the difference is not a fair comparison."}
+              footnote={<p>Prices per million tokens are in <code className="font-mono">src/lib/pricing.ts</code>, taken from the Anthropic docs. Seconds per contract include any network stalls during a run.</p>}
+            />
+          )}
           <p className="mt-4 max-w-2xl text-sm text-ink-muted">
             {summary.contracts} contracts × {summary.questionsPerContract} questions is a small sample, so treat the percentages as rough. A case counts as a match when the answer says the clause is present and the lawyers labeled it present.
             {summary.quoteMatchRate !== null && ` Of the correct "found" answers, ${Math.round(summary.quoteMatchRate * 100)}% quoted the labeled clause.`} See <Link href="/how-it-works" className="text-verified-ink underline underline-offset-2">how it works</Link> for the full method.
