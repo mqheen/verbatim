@@ -117,12 +117,13 @@ test("Try a contract shows saved results from a real run at once, and Run it liv
   await expect(page.locator("[data-saved]")).toContainText("Saved from a real Claude run on", { timeout: 5_000 });
 });
 
-test("the landing excerpt shows the matched passage as a paragraph, with the highlight on the right words", async ({ page }) => {
+test("the landing quote check marks the matched words in a few lines of the page", async ({ page }) => {
   await page.goto("/");
-  const excerpt = page.locator("#live-title").locator("xpath=ancestor::section").locator("pre");
-  await expect(excerpt.locator("mark")).toHaveText("written notice of non-renewal at least ninety (90) days before the end of the then-current term");
-  const text = (await excerpt.textContent()) ?? "";
-  expect(text).not.toMatch(/\n|\s{2}/);
+  const excerpt = page.locator("[data-qc-excerpt]");
+  await expect(excerpt.locator("mark").first()).toBeVisible();
+  const lines = ((await excerpt.textContent()) ?? "").split("\n");
+  expect(lines.length).toBeLessThanOrEqual(3);
   await page.getByRole("button", { name: "Different capitals" }).click();
-  await expect(excerpt.locator("mark")).toHaveText("Neither party may assign this Agreement without the prior written consent of the other party");
+  const marked = (await excerpt.locator("mark").allInnerTexts()).join(" ");
+  expect(marked).toContain("Our experiments"); // the paper's own words, in its own capitals
 });

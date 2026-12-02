@@ -18,9 +18,9 @@ import { FirstHint } from "@/components/onboarding/FirstHint";
 import { HelpMenu } from "@/components/onboarding/HelpMenu";
 import { Hero } from "@/components/onboarding/Hero";
 import { HowCheckWorks } from "@/components/onboarding/HowCheckWorks";
-import { QuoteCheckSection } from "@/components/onboarding/QuoteCheckSection";
 import { ScrollPreview } from "@/components/onboarding/ScrollPreview";
 import type { HomePreview } from "@/lib/home-preview";
+import type { QuoteCheckSetup } from "@/lib/quote-check";
 import { ShortcutsDialog } from "@/components/onboarding/ShortcutsDialog";
 import { useHotkey } from "@/components/onboarding/useHotkey";
 import { useTips } from "@/components/onboarding/useTips";
@@ -66,7 +66,7 @@ function ShareLinkLoader({ onLoad }: { onLoad: (c: import("@/lib/types").Checkli
 
 // The page shell. Before any run it shows the landing page (hero, setup,
 // explainer). Once results exist it switches to the three-zone workspace.
-function ReviewAppInner({ saved, preview }: { saved?: SavedWorkspace; preview?: HomePreview | null }) {
+function ReviewAppInner({ saved, preview, quoteCheck }: { saved?: SavedWorkspace; preview?: HomePreview | null; quoteCheck?: QuoteCheckSetup | null }) {
   const session = useReviewSession(saved);
   const toast = useToast();
   const tips = useTips();
@@ -309,7 +309,7 @@ function ReviewAppInner({ saved, preview }: { saved?: SavedWorkspace; preview?: 
         </main>
       ) : (
         <main data-landing className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 sm:px-6 print:hidden">
-          <Hero session={view} />
+          <Hero session={view} quoteCheck={quoteCheck} />
           {preview && (
             <ScrollPreview
               preview={preview}
@@ -320,7 +320,6 @@ function ReviewAppInner({ saved, preview }: { saved?: SavedWorkspace; preview?: 
               }}
             />
           )}
-          <QuoteCheckSection />
           <div className="mt-14 grid gap-6 sm:mt-20 lg:grid-cols-[1fr_1fr]">
             <ChecklistPanel session={view} />
             <UploadPanel session={view} />
@@ -371,10 +370,10 @@ function ReviewAppInner({ saved, preview }: { saved?: SavedWorkspace; preview?: 
   );
 }
 
-export default function ReviewApp({ saved, preview }: { saved?: SavedWorkspace; preview?: HomePreview | null }) {
+export default function ReviewApp({ saved, preview, quoteCheck }: { saved?: SavedWorkspace; preview?: HomePreview | null; quoteCheck?: QuoteCheckSetup | null }) {
   return (
     <ToastProvider>
-      <ReviewAppInner saved={saved} preview={preview} />
+      <ReviewAppInner saved={saved} preview={preview} quoteCheck={quoteCheck} />
     </ToastProvider>
   );
 }

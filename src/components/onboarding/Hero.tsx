@@ -2,15 +2,15 @@
 
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import crop from "@/lib/home-crop.json";
-import { findSample, SAMPLES } from "@/lib/samples";
+import type { QuoteCheckSetup } from "@/lib/quote-check";
+import { SAMPLES } from "@/lib/samples";
 import type { ReviewSession } from "@/components/review/useReviewSession";
-import { HeroPage } from "./HeroPage";
+import { HeroQuoteCheck } from "./HeroQuoteCheck";
 
 // The first screen says one thing and offers three ways in: the headline, a short line under it, and
 // the three samples. The note under the buttons says what the samples are, because they are not all
 // the same kind of document: one is a real, openly licensed paper, and two are fictional.
-export function Hero({ session }: { session: ReviewSession }) {
+export function Hero({ session, quoteCheck }: { session: ReviewSession; quoteCheck?: QuoteCheckSetup | null }) {
   const busy = session.running || session.loadingSample !== null;
   const real = SAMPLES.find((s) => s.credit)?.credit;
   return (
@@ -48,17 +48,12 @@ export function Hero({ session }: { session: ReviewSession }) {
       </p>
       {session.sampleError && <p className="mt-2 text-sm text-danger">{session.sampleError}</p>}
       </div>
-      {/* Beside the text from 1024px, below the buttons from 640px, and left out on a phone, where it
-          would crowd the first screen and repeat the page shown a little further down. */}
-      <div className="hidden max-w-md pb-3 sm:block lg:max-w-none">
-        <HeroPage
-          disabled={busy}
-          onOpen={() => {
-            const sample = findSample(crop.file);
-            if (sample) void session.loadSample(sample, { run: true });
-          }}
-        />
-      </div>
+      {/* Beside the text from 1024px, and below the buttons on smaller screens. */}
+      {quoteCheck && (
+        <div className="max-w-xl lg:max-w-none">
+          <HeroQuoteCheck setup={quoteCheck} />
+        </div>
+      )}
     </section>
   );
 }
