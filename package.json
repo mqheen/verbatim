@@ -13,7 +13,8 @@
     "test:e2e": "playwright test",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:rls-test": "tsx scripts/rls-test.ts",
-    "check:bundle": "tsx scripts/check-bundle.ts"
+    "check:bundle": "tsx scripts/check-bundle.ts",
+    "e2e:clean": "tsx scripts/clean-e2e-users.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.4.0",

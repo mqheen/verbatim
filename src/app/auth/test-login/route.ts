@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { appendFileSync } from "node:fs";
 import { NextResponse } from "next/server";
 import { testAuthAllowed } from "@/lib/auth-safety";
 import { adminSupabase } from "@/lib/supabase/admin";
@@ -20,6 +21,16 @@ export async function POST(request: Request) {
   const sb = adminSupabase();
   const { data, error } = await sb.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: "Test Person" } });
   if (error || !data.user) return NextResponse.json({ error: "could not create the test user" }, { status: 500 });
+  // Write the new account down for the clean-up at the end of the run (e2e/global-teardown.ts), so even
+  // an account whose test crashed is removed. Only the e2e server has this set.
+  const ledger = process.env.E2E_USERS_LEDGER;
+  if (ledger) {
+    try {
+      appendFileSync(ledger, JSON.stringify({ id: data.user.id, email }) + "\n");
+    } catch {
+      // the clean-up also removes test accounts by when they were created
+    }
+  }
   if (body.admin) await sb.from("profiles").update({ is_admin: true }).eq("id", data.user.id);
   const supabase = await serverSupabase();
   const signed = await supabase.auth.signInWithPassword({ email, password });

@@ -176,6 +176,10 @@ npm run build && npm run check:bundle   # no secret in the files the browser dow
 
 The browser tests run against the fake model, so they never call Claude. They need Chromium (`npx playwright install chromium`).
 
+**Test accounts clean up after themselves.** The tests sign in as throwaway accounts (`e2e-<hex>@example.test`) in the same Supabase project as everything else. The e2e server writes each account it makes to a ledger in the system temp folder, and Playwright's global teardown (`e2e/global-teardown.ts`) removes every one of them at the end of every run, even when tests fail, together with their stored PDFs and usage rows. A second pass removes any test account created since the run began. The set-up step removes whatever a run that crashed left behind. The deletion code (`e2e/cleanup.ts`) only acts on addresses matching that exact pattern and checks again before each delete. `npm run e2e:clean` lists any test accounts that are still there (add `-- --delete` to remove them, and `-- --orphans` to also list or remove stored PDFs whose account is gone).
+
+**Test accounts and the owner dashboard.** While a test account exists it is counted in the dashboard's Users, Reviews and Documents totals, because those are plain counts of the tables. Its usage rows are not counted in model calls, cost, cost per document or the chart, because those leave out the mock model. Since the accounts are removed at the end of each run, the totals are only off during a run, or after a crash until the next run's set-up (or `npm run e2e:clean`) removes them.
+
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Starts the web app |
