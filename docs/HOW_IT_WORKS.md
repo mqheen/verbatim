@@ -140,10 +140,44 @@ The accuracy rule does not change with accounts: a saved answer is only ever one
 
 **What the runs found (40 contracts, 12 questions each, 2026-11-30).** Sonnet 5.5 with the current prompt: precision 91.4%, recall 88.7%, F1 90.0%, and the quote check changed nothing in the headline numbers (claimed and verified were equal), because every claimed answer that was a true positive had a quote that passed. Two experiments are kept on the Accuracy page as honest results, not as wins: asking for whole-sentence quotes made it slightly worse (F1 89.0%, 3 answers thrown out), and Haiku 5.5 is 14 times cheaper per contract but much less precise (79.1%). The full tables are in `docs/REVAMP_LOG.md`.
 
+**Running it, and the options.** The steps to download the data and start a run are in the README. `npm run eval` takes these options:
+
+- `--limit 40` is how many contracts to review (default 10), and `--offset 10` skips the first ones. Contracts are taken in title order, after leaving out any longer than `--max-chars` (default 200000 characters).
+- `--max-cost 7` stops the run before the next contract once the total so far plus that contract's estimated cost would pass this many dollars, and lists what was skipped. Use it on every real run.
+- `--model claude-haiku-5-5` picks the model (default `REVIEW_MODEL`, which is Sonnet 5.5), and `--effort low|medium|high` sets the thinking effort. A model needs a price in `src/lib/pricing.ts` for `--max-cost` to work.
+- `--mock --file eval/fixtures/cuad-mini.json` is a free dry run on two fake contracts. It never writes a summary, because its numbers mean nothing.
+- `--file` points at a different dataset file (default `eval/data/test.json`).
+
+A real run saves its full results in `eval/results/` (not committed) and a small summary in `eval/summary.json`, which the Accuracy page reads. The Haiku run and the reverted prompt experiment are kept as `eval/summary-haiku.json` and `eval/summary-prompt-experiment.json`.
+
 **Limits to say out loud:**
 - CUAD labels are spans for clause types, and the checklist questions are phrased as questions. The mapping is close but not identical. For example, CUAD's "Cap On Liability" label covers any clause about the cap.
 - The quote-match threshold (half the words) is a choice. You can report results at other thresholds.
 - A small run (10 contracts, 120 answers) has wide error bars. Report the count next to every percentage.
+
+## Testing and checks
+
+```bash
+npm test                  # unit tests, no API key needed
+npm run test:e2e          # browser tests in mock mode (starts and stops its own server)
+scripts/e2e-copy.sh       # the same, from a throwaway copy, if a dev server is already running here
+npm run lint && npm run typecheck
+npm run db:rls-test       # row level security: a second user cannot touch the first user's data (needs Supabase; never calls Claude)
+npm run build && npm run check:bundle   # no secret in the files the browser downloads
+```
+
+The browser tests run against the fake model, so they never call Claude. They need Chromium (`npx playwright install chromium`).
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Starts the web app |
+| `npm test` | Runs the unit tests (no API key needed) |
+| `npm run test:e2e` | Browser tests against the fake model (no API cost) |
+| `npm run eval` | Scores the contracts checklist on CUAD (costs money, see the README) |
+| `npm run typecheck` | Type checks the project |
+| `npm run db:migrate` | Applies the database migrations in `supabase/migrations/` |
+| `npm run db:rls-test` | Checks row level security with two throwaway users |
+| `npm run check:bundle` | After a build, fails if a secret is in the files the browser downloads |
 
 ## Questions to be ready for
 

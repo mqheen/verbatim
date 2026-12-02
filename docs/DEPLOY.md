@@ -136,3 +136,14 @@ Run these in order before you share the address. Do not skip the ones that cost 
 - [ ] You can open `/admin` (section 4), and a second Google account cannot.
 - [ ] Delete a test account from Settings and confirm it can sign in again as a brand new, empty account.
 - [ ] The privacy page shows the retention period you set.
+
+## 6. Optional: a samples-only public demo (no accounts)
+
+If you want a public copy that anyone can try without signing in, and that cannot be used to run up your bill, set `VERBATIM_DEMO=1` (and your `ANTHROPIC_API_KEY`) on the host. In demo mode:
+
+- Only the two sample documents can be reviewed. The server refuses uploads, and a sample is chosen by name from a fixed list, never by path.
+- Each visitor (by IP address) gets a few reviews per hour, and all visitors together get a daily cap. The defaults are 6 per hour and 100 per day. Change them with `VERBATIM_RATE_PER_IP`, `VERBATIM_RATE_WINDOW_MIN` and `VERBATIM_DAILY_CAP` (see `.env.example`).
+- A banner says it is a demo, and the upload area shows a short note instead of a drop zone.
+
+The limits are counted in server memory. On serverless hosting every instance keeps its own counters and a restart resets them, so treat them as a guard rail, not a hard cap, and also set a spend limit in the Anthropic console. The visitor's address comes from the `x-forwarded-for` header, which can be trusted when the host sets it (as Vercel does). The full site with accounts, described in sections 1 to 5, does not need demo mode.
+

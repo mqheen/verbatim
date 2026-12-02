@@ -2,30 +2,33 @@
 
 Upload documents, pick or write a checklist, and get a table of answers. Every answer comes with a quote, and the code checks that the quote really appears in the document. If it doesn't, the answer is thrown out.
 
-Works for any kind of document. It ships with checklists for contracts, privacy policies, ML research papers, and apartment leases, and you can write your own questions.
+Works on any PDF with a text layer, such as a contract or a research paper. It ships with checklists for contracts, privacy policies, ML research papers, and apartment leases, and you can write your own questions.
 
 **Not legal advice.** Always read the quoted passage yourself.
 
+<!-- LIVE LINK: add after deploy -->
+
 ![Results beside the document viewer, with the answer's quote highlighted in the PDF](docs/screenshots/detail-readme-1440-light.png)
+
+## Why not just ask a chatbot?
+
+- It runs one checklist across many documents and gives you one table, so you compare answers side by side instead of reading separate replies.
+- Every quote is checked against the document's text in code. A quote that isn't in the document is dropped, so a quote you see is a real passage.
+- The page number comes from where the code found the quote, not from the model.
+- Its accuracy is measured on contracts that lawyers labeled, and the results are below, not assumed.
 
 ## What you can do
 
-- **Review in one click.** "Try a contract" or "Try a privacy policy" runs a real review of a sample and shows the results.
-- **Read the ledger.** One row per question. A verified row leads with the quote, and the one you open shows a readout of what the check did (`Exact match · 32 words · p.1 · lines 8-10 · normalized: line break`). "Not in document" is one quiet line. A thrown-out answer is hatched and never shows the model's explanation.
-- **Filter with the counts.** The three big numbers (verified, not in document, thrown out) are the filters, with a bar showing the split.
-- **See the quote on the page.** Highlights sit behind the text, so nothing is ever drawn over a word, and a numbered marker sits in the page margin. Previous and Next step through the answers.
-- **Ask a new question.** Type it under the counts and press Enter. Only that question is asked, of every document, and merged into the results. You can also type a question into the command palette.
-- **Export.** CSV, JSON, or a printable report.
-- **Compare documents.** With two or more documents, Table, Matrix and Compare appear. Compare shows two to four side by side with the words that differ underlined. It says whether the text differs, never which is better.
-- **More, when you want it.** One menu holds search, timings and cost, the quote-check replay (with a timeline you can step and scrub), a page map, zoom controls, a magnifier, side notes beside the document, the extracted text, a citation copy, and Clear session.
-- **Work from the keyboard.** Ctrl+K (Cmd+K on a Mac) opens a command palette that can do everything. `j` and `k` step through answers, `1` `2` `3` filter, `/` searches, `a` asks, `c` copies a citation. Help lists them all.
-- **Pick up where you left off.** The last run is kept in your browser (and only there). Clear it from the More menu.
-- **Use your own checklist.** Start from a template, edit, reorder, add guidance, save it on your device, import or export it as JSON, or share it as a link.
-- **Run a batch.** Drop several PDFs, two are reviewed at a time, with cancel and retry per document.
-- **Sign in to keep your work.** With Google sign-in, reviews are saved to your account: reopen one from History with its PDF, rename or delete it, ask a new question later, and keep checklists across devices. Signed out, everything works as before and nothing is saved on a server.
-- **Share a review, read-only.** Make a link to a saved review (optionally with the PDF, optionally showing your name, optionally expiring). Anyone with the link can read it, and you can revoke it at any time.
-- **Own your data.** Settings has "Download all my data" (a zip) and "Delete my account and all data". The [`/privacy`](src/app/privacy/page.tsx) page says in plain words what is stored and for how long. Saved PDFs and results are deleted automatically after a set number of days (30 by default).
-- **Check the numbers.** The Accuracy page ([`/eval`](src/app/eval/page.tsx)) shows results against labeled contracts, or says honestly that none have been run.
+- Try a sample contract or privacy policy in one click, or review your own PDFs, several at a time.
+- See each answer next to its exact quote and page number, with the quote highlighted on the page.
+- Read the verdict on every answer: verified, not in the document, or thrown out because no real quote backed it up. The three counts at the top also work as filters.
+- Ask a new question at any time. Only the new question is sent to the model, and it is asked of every document.
+- Start from a template or write your own checklist, then save it, import or export it, or share it as a link.
+- Put two to four documents side by side. Words that are missing from the other documents' quotes are underlined, and the view never says which answer is better.
+- Export the results as CSV, JSON, or a printable report.
+- Sign in with Google, where the site has accounts turned on, to keep your reviews, reopen them later with the PDF, share a read-only link you can revoke, and download or delete your data from Settings.
+
+Keyboard shortcuts and the command palette (Ctrl+K, or Cmd+K on a Mac) are listed under Help in the app.
 
 | The command palette | Compare two documents |
 | --- | --- |
@@ -33,41 +36,56 @@ Works for any kind of document. It ships with checklists for contracts, privacy 
 
 | The quote check, with its timeline | On a phone |
 | --- | --- |
-| ![The replay with a scrubbable timeline](docs/screenshots/replay-readme-1440-dark.png) | ![The ledger on a narrow screen](docs/screenshots/results-readme-390-light.png) |
+| ![The replay with a scrubbable timeline](docs/screenshots/replay-readme-1440-dark.png) | ![The results on a narrow screen](docs/screenshots/results-readme-390-light.png) |
 
 The in-app explainer is at `/how-it-works`, and [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md) has the architecture and the decisions behind it.
 
 ## How it works
 
-1. The PDF is turned into text, one string per page.
-2. Claude reads the text and the checklist and answers in a fixed JSON format (structured outputs): found or not found, plus exact quotes.
-3. The code searches the document for every quote. A quote that isn't there is dropped. An answer with no real quote left is marked "thrown out" instead of being shown as fact.
+1. The PDF is turned into text, one piece per page.
+2. Claude reads the text and the checklist and answers each question in a fixed format: found or not found, plus exact quotes.
+3. The code searches the document for every quote, ignoring capitalization, spacing, and quote and dash styles. A quote that isn't there is dropped. An answer with no real quote left is marked "thrown out" instead of being shown as fact.
 4. The table shows each answer with its page number. Click a cell to see the quote highlighted on the page.
 
 ## Accuracy rules
 
 1. No verified quote, no answer.
-2. "Not found" is a valid answer, and the model is told guessing is worse.
+2. "Not found" is a valid answer, and the model is told that guessing is worse.
 3. The model's own page numbers are ignored. Pages come from where the code found the quote.
-4. Signed out, nothing is stored on a server. Documents are sent to the Claude API for the review and not saved by the app, and the last run is kept only in your own browser (IndexedDB), where you can clear it. Signed in, your uploaded PDFs and results are stored in your account (private to you, deleted after the retention period or when you delete them) so you can reopen them. Documents are always sent to the Claude API to be reviewed.
+
+## Privacy
+
+- Signed out, nothing is stored on a server. Your document is sent to the Claude API to be reviewed, and the app does not keep it. The last run stays in your own browser, and you can clear it.
+- Signed in, your PDFs, extracted text and answers are stored in your account. Every table has row level security, so you can only read your own rows, and the PDFs sit in a private storage bucket.
+- Stored PDFs and results are deleted after 30 days by default, or sooner if you delete a review. Settings can download everything or delete your account and all of it.
 
 ## Evaluation
 
-`npm run eval` runs the contracts checklist on contracts from [CUAD](https://github.com/TheAtticusProject/cuad), a public dataset of 510 commercial contracts with over 13,000 expert labels across 41 clause types (CC BY 4.0). For 12 clause types, it measures:
+`npm run eval` runs the contracts checklist on contracts from [CUAD](https://github.com/TheAtticusProject/cuad), a public dataset of 510 commercial contracts with expert labels for 41 clause types (CC BY 4.0). For 12 of those clause types it measures precision, recall and F1 for "does this contract have this clause?", how often the quote is the right clause, how many answers and quotes the check threw out, and the cost per contract. It scores each run twice: on what the model claimed, and on what is left after the quote check.
 
-- precision, recall, and F1 for "does this contract have this clause?"
-- the same numbers using the model's claims before the quote check, as a baseline
-- how often the verified quote is the right clause (at least half its words are in a labeled span)
-- how many quotes and answers the check threw out
-- cost and latency per contract
+Results from real runs on 40 contracts from CUAD's test file (the first 40 by title that are under 200,000 characters), 12 questions each, scored after the quote check (2026-11-30 and 2026-12-01):
 
-Results (a real run on the first 40 contracts of CUAD's test split, 12 questions each, claude-sonnet-5-5, 2026-11-30): precision 91.4%, recall 88.7%, F1 90.0% after the quote check, at about $0.036 per contract. The quote check threw out 0 answers and 1 quote on this run, and 99.4% of correct "found" answers quoted the labeled clause. Forty contracts is a small sample, so treat these as rough.
+| | Sonnet 5.5 | Haiku 5.5 |
+| --- | --- | --- |
+| Precision | 91.4% | 79.1% |
+| Recall | 88.7% | 90.7% |
+| F1 | 90.0% | 84.5% |
+| Quoted the right clause | 99.4% | 97.3% |
+| Answers thrown out | 0 | 2 |
+| Cost per contract | $0.0363 | $0.0025 |
 
-Two experiments were run on the same 40 contracts and are shown on the `/eval` page:
-- **Tried and reverted:** adding a prompt rule to quote whole sentences across line breaks lowered F1 to 89.0% and led the check to throw out 3 answers, so the prompt was put back.
-- **Haiku 5.5 against Sonnet 5.5:** Haiku costs about $0.0025 per contract (14 times cheaper) but its precision is 79.1% against 91.4%, so F1 is 84.5% against 90.0%.
+"Quoted the right clause" is measured on the correct "found" answers: at least half the words of the quote must sit inside a span the lawyers labeled.
 
-`eval/summary.json` (small, safe to commit) holds the headline run, and the `/eval` page reads it together with `eval/summary-prompt-experiment.json` and `eval/summary-haiku.json`. With no summary file, that page says so instead of showing anything.
+Haiku costs much less per contract but is less precise, so Verbatim uses Sonnet by default. Most mistakes were judgment calls, not invented quotes. After the check, Sonnet still had 17 false positives and Haiku had 49, which are answers marked "found" where the lawyers labeled no such clause. Each came with a quote that really is in the contract. The check itself dropped only 1 quote for Sonnet and 3 for Haiku. Adding a prompt rule to quote whole sentences across line breaks was tried and reverted, because F1 fell from 90.0% to 89.0% and the check threw out 3 answers instead of none.
+
+Forty contracts is a small sample, so treat these numbers as rough. The Accuracy page (`/eval`) shows all of this, including the claim-only numbers, from the small summary files in `eval/`.
+
+## Limitations
+
+- Scanned PDFs with no text layer can't be reviewed. The app says so and does not guess.
+- By default a file can be up to 20 MB and 60 pages, and a signed-in account can review 10 documents a day. These are settings, and there is a hard cap of 1,500,000 characters of text per document.
+- The evaluation covers 12 clause types on 40 contracts. It says little about other document types or other questions.
+- A verified quote proves the quote is in the document, not that the answer is right. Most errors are judgment calls about whether a real passage answers the question, so read the quote.
 
 ## Run it locally
 
@@ -81,36 +99,9 @@ npm run dev
 
 Open http://localhost:3000 and try the PDFs in `samples/` (fictional documents made for the demo).
 
-Accounts, saved reviews and sharing need a free Supabase project and Google sign-in. Without the Supabase variables in `.env.local` the app runs exactly as before, signed out. Set it up with [`docs/SETUP_SUPABASE.md`](docs/SETUP_SUPABASE.md).
-
 To try the interface without an API key, set `VERBATIM_MOCK=1` in `.env.local`. Mock answers come from a keyword matcher, not Claude, and one is invented on purpose so you can see the check reject it.
 
-## Tests
-
-```bash
-npm test           # unit tests, no API key needed
-npm run test:e2e   # browser tests in mock mode (starts and stops its own server)
-scripts/e2e-copy.sh  # the same, from a throwaway copy, if a dev server is already running here
-npm run lint && npm run typecheck
-npm run db:rls-test   # row level security: a second user cannot touch the first user's data (needs Supabase; never calls Claude)
-npm run build && npm run check:bundle   # no secret in the files the browser downloads
-```
-
-The end-to-end tests run against the fake model, so they never call Claude. They need Chromium (`npx playwright install chromium`).
-
-## Deploying
-
-[`docs/DEPLOY.md`](docs/DEPLOY.md) is the full path: Vercel variables (which are public and which are server only), sign-in addresses for your domain, the scheduled deletion job, making your own account the owner for the `/admin` dashboard, spending limits, and a checklist to run before launch.
-
-## Deploying a public demo (no accounts)
-
-Set `VERBATIM_DEMO=1` (and your `ANTHROPIC_API_KEY`) on the host. In demo mode:
-
-- Only the two sample documents can be reviewed. The server refuses uploads, and a sample is chosen by name from a fixed list, never by path.
-- Each visitor (by IP) gets a few reviews per hour, and all visitors together get a daily cap. Defaults are 6 per hour and 100 per day. Change them with `VERBATIM_RATE_PER_IP`, `VERBATIM_RATE_WINDOW_MIN` and `VERBATIM_DAILY_CAP` (see `.env.example`).
-- A banner says it is a demo, and uploads show a short note instead of a drop zone.
-
-The limits are counted in server memory. On serverless hosting every instance keeps its own counters and a restart resets them, so treat them as a guard rail, not a hard cap, and also set a spend limit in the Anthropic console. The visitor's address comes from the `x-forwarded-for` header, which is trustworthy when the host sets it (as Vercel does).
+Accounts, saved reviews and sharing need a free Supabase project and Google sign-in, set up with [`docs/SETUP_SUPABASE.md`](docs/SETUP_SUPABASE.md). Without the Supabase variables the app runs signed out and anyone can upload. With them, uploading needs sign-in, and signed-out visitors can only try the samples.
 
 ## Run the evaluation
 
@@ -118,26 +109,57 @@ The limits are counted in server memory. On serverless hosting every instance ke
 mkdir -p eval/data
 curl -L -o eval/data/data.zip https://github.com/TheAtticusProject/cuad/raw/main/data.zip
 unzip eval/data/data.zip -d eval/data
-npm run eval -- --limit 10
+npm run eval -- --limit 10 --max-cost 2
 ```
 
-This calls the Claude API and costs money. The script prints the actual cost when it finishes. `--mock --file eval/fixtures/cuad-mini.json` runs a free dry run on two fake contracts.
+This calls the Claude API and costs money. `--max-cost` stops the run before the next contract once the total would pass that many dollars, and the script prints the real cost when it finishes. `npm run eval -- --mock --file eval/fixtures/cuad-mini.json` is a free dry run on two fake contracts. [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md#the-evaluation) lists the other options.
 
-Other options: `--offset 10` to take the next contracts, `--model claude-opus-5-5` to compare models, `--effort low|medium|high`, `--max-chars 200000` to skip very long contracts.
+## Tests
+
+```bash
+npm test                  # unit tests, no API key needed
+npm run test:e2e          # browser tests against the fake model, no API cost
+npm run lint && npm run typecheck
+```
+
+The browser tests need Chromium (`npx playwright install chromium`). The rest of the checks, such as the database security test and the secrets scan, are listed in [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md#testing-and-checks).
 
 ## Scripts
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Starts the web app |
-| `npm test` | Runs the tests (no API key needed) |
+| `npm test` | Runs the unit tests (no API key needed) |
+| `npm run test:e2e` | Browser tests against the fake model (no API cost) |
 | `npm run eval` | Scores the contracts checklist on CUAD |
 | `npm run typecheck` | Type checks the project |
-| `npm run test:e2e` | Browser tests against the fake model (no API cost) |
 | `npm run db:migrate` | Applies the database migrations in `supabase/migrations/` |
 | `npm run db:rls-test` | Checks row level security with two throwaway users |
 | `npm run check:bundle` | After a build, fails if a secret is in the browser files |
 
+## Deploying
+
+[`docs/DEPLOY.md`](docs/DEPLOY.md) covers everything: the Vercel variables (which are public and which stay on the server), sign-in addresses for your domain, the scheduled deletion job, making your own account the owner for the `/admin` dashboard, spending limits, a samples-only public demo mode, and a checklist to run before launch.
+
+## Project structure
+
+| File | Purpose |
+| --- | --- |
+| `src/lib/pdf.ts` | Turns a PDF into one string of text per page. |
+| `src/lib/model.ts` | The prompt, the answer format, and the Claude API call. |
+| `src/lib/verify.ts` | The quote check: finds each quote in the text and returns its page. |
+| `src/lib/review.ts` | Reviews one document: calls the model, checks every quote, records tokens and cost. |
+| `src/lib/readout.ts` | The one-line match details under a verified quote. |
+| `src/lib/templates.ts` | The ready-made checklists. |
+| `src/lib/pricing.ts` | Price per million tokens for each model, used to work out cost. |
+| `src/lib/mock.ts` | A fake keyword model, for trying the app without an API key. |
+| `src/app/api/review/route.ts` | The review route: one PDF per request, with progress streamed back. |
+| `supabase/migrations/` | The database: tables, row level security, the daily-limit function, the private PDF bucket. |
+| `eval/cuad.ts` | Loads CUAD and computes the scores. |
+| `eval/run-cuad.ts` | The evaluation command (`npm run eval`). |
+| `scripts/rls-test.ts` | Checks that one user cannot read or change another user's data. |
+| `tests/`, `e2e/` | Unit tests, and browser tests that run against the fake model. |
+
 ## Stack
 
-Next.js (App Router, TypeScript, Tailwind), Claude API with structured outputs, unpdf for PDF text, Supabase (Postgres with row level security, Google sign-in, private file storage), zod for validation, Playwright for browser tests, Node's built-in test runner.
+Next.js (App Router, TypeScript, Tailwind), the Claude API with structured outputs, unpdf for reading PDFs, Supabase (Postgres with row level security, Google sign-in, private file storage), zod for validation, Playwright for browser tests, and Node's built-in test runner.
