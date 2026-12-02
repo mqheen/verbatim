@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { tryContractLive } from "./helpers";
 
 // The signature interactions, in mock mode: command palette, minimap, side

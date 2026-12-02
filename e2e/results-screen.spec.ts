@@ -51,27 +51,21 @@ test("signed in: the logo and New review both go back to the start page, with no
   await expect(rows(page)).toHaveCount(0);
 });
 
-test("signed out: starting over warns that the review is only kept in this browser, and Keep this review keeps it", async ({ page }) => {
+test("starting over while a review is still running warns that it will be stopped, and Keep this review keeps it running", async ({ page }) => {
+  await signIn(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Try a contract" }).first().click();
-  await page.getByRole("button", { name: "Run it live" }).click();
-  await expect(page.locator("[data-saved]")).toHaveCount(0);
-  await expect(rows(page)).toHaveCount(12);
-
+  await page.locator('input[accept="application/pdf"]').setInputFiles([{ name: "sample-services-agreement.pdf", mimeType: "application/pdf", buffer: pdf() }]);
+  await page.getByRole("button", { name: /^Review 1 document/ }).click();
   await page.locator("[data-new-review]:visible").click();
   const dialog = page.getByRole("dialog", { name: "Start a new review?" });
-  await expect(dialog).toContainText("only kept in this browser");
+  await expect(dialog).toContainText("still running");
   await dialog.getByRole("button", { name: "Keep this review" }).click();
-  await expect(rows(page)).toHaveCount(12);
+  await expect(rows(page)).toHaveCount(12, { timeout: 40_000 }); // it carried on and finished
 
-  await page.getByRole("link", { name: "Verbatim home" }).click();
-  await expect(dialog).toContainText("only kept in this browser");
-  await dialog.getByRole("button", { name: "Start a new review" }).click();
+  // nothing is running now, so starting over asks nothing
+  await page.locator("[data-new-review]:visible").click();
   await expect(landing(page)).toBeVisible();
-  // The copy kept in this browser went too, so a reload does not bring the old review back.
-  await page.reload();
-  await expect(landing(page)).toBeVisible();
-  await expect(rows(page)).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
 });
 
 test("a saved sample result has nothing to lose, so starting over asks nothing", async ({ page }) => {

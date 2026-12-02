@@ -222,9 +222,13 @@ export function ResultsSection({
               <span>
                 Saved from a real Claude run on {formatSavedDate(activeDone.saved.date)} · {formatCost(activeDone.review.usage.costUsd)}
               </span>
-              <Button size="sm" className="h-7" onClick={() => session.runLive(activeName as string)} disabled={session.running}>
-                Run it live
-              </Button>
+              {session.liveLocked ? (
+                <span data-sign-in-to-run>Sign in to run it live.</span>
+              ) : (
+                <Button size="sm" className="h-7" onClick={() => session.runLive(activeName as string)} disabled={session.running}>
+                  Run it live
+                </Button>
+              )}
             </p>
           ) : (
             <p className="text-xs text-ink-muted" data-quiet-line>
@@ -243,7 +247,7 @@ export function ResultsSection({
 
       {doneDocs.length > 0 && (
         <div className="mt-3">
-          <AskBar onAsk={session.ask} asking={session.asking} onCancel={session.cancelAsk} pendingCount={doneDocs.reduce((n, [, r]) => n + pendingItems(editingItems, r.review).length, 0) > 0 ? Math.max(...doneDocs.map(([, r]) => pendingItems(editingItems, r.review).length)) : 0} />
+          <AskBar locked={session.liveLocked} onAsk={session.ask} asking={session.asking} onCancel={session.cancelAsk} pendingCount={doneDocs.reduce((n, [, r]) => n + pendingItems(editingItems, r.review).length, 0) > 0 ? Math.max(...doneDocs.map(([, r]) => pendingItems(editingItems, r.review).length)) : 0} />
         </div>
       )}
 

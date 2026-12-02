@@ -88,7 +88,7 @@ export function UploadPanel({ session }: { session: ReviewSession }) {
       )}
       <div className="mt-3 flex flex-wrap gap-2">
         {SAMPLES.map((s) => (
-          <Button key={s.file} size="sm" onClick={() => session.loadSample(s)} disabled={running || loadingSample !== null}>
+          <Button key={s.file} size="sm" onClick={() => session.loadSample(s, { run: session.liveLocked })} disabled={running || loadingSample !== null}>
             {loadingSample === s.file ? "Loading..." : s.label}
           </Button>
         ))}

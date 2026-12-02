@@ -65,8 +65,9 @@ test("copy as citation from the More menu and the c key", async ({ page }) => {
 });
 
 test("the last session survives a reload, and Clear session removes it", async ({ page }) => {
+  // Signed out, the session in this browser is a saved sample (running anything live needs an account).
   await page.goto("/");
-  await tryContractLive(page);
+  await page.getByRole("button", { name: "Try a contract" }).first().click();
   await expect(page.locator("[data-cell-status=found]").first()).toBeVisible({ timeout: 30_000 });
   await expect.poll(async () => {
     await page.getByRole("button", { name: "More options" }).click();
@@ -91,6 +92,7 @@ test("the last session survives a reload, and Clear session removes it", async (
 });
 
 test("a whole review with the keyboard alone: run, step, filter, ask, cite, close", async ({ page }) => {
+  await signIn(page); // running it live needs an account
   await page.goto("/");
   await page.getByRole("button", { name: "Try a contract" }).first().focus();
   await page.keyboard.press("Enter");

@@ -78,10 +78,13 @@ export async function POST(req: Request) {
 
     let source: Source;
     if (samplesOnly) {
+      // With accounts on, a signed-out visitor cannot start a review at all, not even of a sample:
+      // the samples' saved results are shown by the page with no request, so nothing is lost. This
+      // check comes before anything that costs money (the usage claim, the model). Demo mode has no
+      // accounts and keeps its own limits.
+      if (!demo) return json({ error: "Sign in to run a review. The saved results of the samples are free to look at.", code: "auth_required" }, 401);
       if (upload instanceof File || form.get("documentId")) {
-        return demo
-          ? json({ error: "Uploads are turned off in this demo. Try one of the sample documents." }, 403)
-          : json({ error: "Sign in with Google to review your own documents.", code: "auth_required" }, 401);
+        return json({ error: "Uploads are turned off in this demo. Try one of the sample documents." }, 403);
       }
       const sample = findSample(String(form.get("sample") ?? ""));
       if (!sample) return json({ error: "In this demo you can only review the sample documents." }, 400);

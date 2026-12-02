@@ -339,7 +339,7 @@ function ReviewAppInner({ saved, preview }: { saved?: SavedWorkspace; preview?: 
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         commands={commands}
-        fallback={doneNames.length > 0 && !session.asking && !session.running ? { label: (q) => `Ask this as a new question: \u201c${q}\u201d`, hint: "Enter", run: (q) => void session.ask(q) } : undefined}
+        fallback={doneNames.length > 0 && !session.asking && !session.running && !session.liveLocked ? { label: (q) => `Ask this as a new question: \u201c${q}\u201d`, hint: "Enter", run: (q) => void session.ask(q) } : undefined}
       />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <Dialog

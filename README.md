@@ -101,7 +101,7 @@ Open http://localhost:3000 and try the PDFs in `samples/`. The contract and the 
 
 To try the interface without an API key, set `VERBATIM_MOCK=1` in `.env.local`. Mock answers come from a keyword matcher, not Claude, and one is invented on purpose so you can see the check reject it.
 
-Accounts, saved reviews and sharing need a free Supabase project and Google sign-in, set up with [`docs/SETUP_SUPABASE.md`](docs/SETUP_SUPABASE.md). Without the Supabase variables the app runs signed out and anyone can upload. With them, uploading needs sign-in, and signed-out visitors can only try the samples.
+Accounts, saved reviews and sharing need a free Supabase project and Google sign-in, set up with [`docs/SETUP_SUPABASE.md`](docs/SETUP_SUPABASE.md). Without the Supabase variables the app runs signed out and anyone can upload. With them, running anything through the model needs sign-in: signed-out visitors can look at the samples' saved results, and a note tells them to sign in to run one live.
 
 ## Run the evaluation
 

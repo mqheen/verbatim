@@ -79,6 +79,17 @@ export function useReviewSession(initial?: SavedWorkspace) {
   const auth = useAuth();
   const samplesOnlyRef = useRef(false);
   samplesOnlyRef.current = demoRef.current || (auth.configured && !auth.user);
+  // With accounts on, anything that calls the model needs a signed-in user: a review, "Run it live",
+  // a retry, and a new question. Signed out, a sample shows its saved results (free) and nothing more.
+  // (Demo mode has no accounts, so it keeps its own limits.) The server refuses these requests too.
+  const liveLocked = auth.configured && !demo && !auth.loading && !auth.user;
+  const liveLockedRef = useRef(false);
+  liveLockedRef.current = liveLocked;
+  function signInToRun(): boolean {
+    if (!liveLockedRef.current) return false;
+    toast({ title: "Sign in to run it live", description: "The saved results of the samples are free to look at. Running a review needs an account.", tone: "info" });
+    return true;
+  }
   const [configLoaded, setConfigLoaded] = useState(false);
   useEffect(() => {
     fetch("/api/config")
@@ -249,6 +260,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
   // Run a finished document again through the real pipeline (the model the server is
   // set up with, or the mock model in mock mode).
   function runLive(name: string) {
+    if (signInToRun()) return;
     const j = jobs.current;
     if (!j.files.get(name) && !samplesOnlyRef.current) return;
     if (isBusy([...j.status.values()])) return;
@@ -348,6 +360,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
   }
 
   async function runWith(list: File[], checklist: Checklist) {
+    if (signInToRun()) return;
     if (list.length === 0 || checklist.items.length === 0 || isBusy([...jobs.current.status.values()])) return;
     const j = jobs.current;
     j.status.clear();
@@ -399,6 +412,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
 
   // Run a failed or cancelled document again. The others are not touched.
   function retry(name: string) {
+    if (signInToRun()) return;
     const j = jobs.current;
     const st = j.status.get(name);
     if (st !== "error" && st !== "cancelled") return;
@@ -433,6 +447,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
   // /api/review call as a full review, with a shorter checklist, so the quote check and
   // the model prompt are unchanged.
   async function ask(question?: string): Promise<boolean> {
+    if (signInToRun()) return false;
     if (asking || isBusy([...jobs.current.status.values()])) return false;
     let list = items;
     let added: ChecklistItem | null = null;
@@ -694,6 +709,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
     items,
     resultItems,
     runId,
+    liveLocked,
     newReview,
     files,
     demo,

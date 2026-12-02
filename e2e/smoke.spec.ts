@@ -53,6 +53,7 @@ test("a thrown-out answer never shows its explanation", async ({ page }) => {
 });
 
 test("keyboard only: reach a result, open it, step, and close", async ({ page }) => {
+  await signIn(page); // running it live needs an account
   await page.goto("/");
   await page.getByRole("button", { name: "Try a contract" }).first().focus();
   await page.keyboard.press("Enter");

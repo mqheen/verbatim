@@ -7,12 +7,20 @@ import { Button } from "@/components/ui/Button";
 // Ask one more question after a run. It runs only that question, on every
 // finished document, and the answers are merged into the table. Nothing is
 // asked again.
-export function AskBar({ onAsk, asking, onCancel, pendingCount }: { onAsk: (question?: string) => Promise<boolean>; asking: boolean; onCancel: () => void; pendingCount: number }) {
+export function AskBar({ onAsk, asking, onCancel, pendingCount, locked = false }: { onAsk: (question?: string) => Promise<boolean>; asking: boolean; onCancel: () => void; pendingCount: number; locked?: boolean }) {
   const [q, setQ] = useState("");
   async function submit() {
     if (q.trim().length < 3 || asking) return;
     const ok = await onAsk(q);
     if (ok) setQ("");
+  }
+  // A new question is a model call, and signed out there are no model calls.
+  if (locked) {
+    return (
+      <p className="label" data-ask-locked>
+        Sign in to ask a new question about this document.
+      </p>
+    );
   }
   return (
     <form

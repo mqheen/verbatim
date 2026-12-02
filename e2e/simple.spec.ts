@@ -88,7 +88,7 @@ test("comparing views appear only with two documents", async ({ page }) => {
   for (const name of [/Ledger/, /Table/, /Matrix/, /Compare/]) await expect(page.getByRole("tab", { name })).toBeVisible();
 });
 
-test("Try a contract shows saved results from a real run at once, and Run it live runs the pipeline", async ({ page }) => {
+test("Try a contract shows saved results from a real run at once, and Run it live (signed in) runs the pipeline", async ({ page }) => {
   const calls: string[] = [];
   await page.route("**/api/review", async (route) => {
     calls.push(route.request().url());
@@ -99,13 +99,19 @@ test("Try a contract shows saved results from a real run at once, and Run it liv
   await expect(page.locator("[data-cell-status=found]").first()).toBeVisible({ timeout: 5_000 });
   await expect(page.locator("[data-saved]")).toContainText("Saved from a real Claude run on");
   expect(calls).toHaveLength(0); // nothing was run, so nothing was spent
+  // signed out there is no button, only a note
+  await expect(page.getByRole("button", { name: "Run it live" })).toHaveCount(0);
+  await expect(page.locator("[data-sign-in-to-run]")).toContainText("Sign in to run it live");
 
+  await signIn(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try a contract" }).first().click();
   await page.getByRole("button", { name: "Run it live" }).click();
   await expect(page.locator("[data-quiet-line]")).toContainText(/^Mock run · /, { timeout: 30_000 });
   await expect(page.locator("[data-saved]")).toHaveCount(0);
   expect(calls).toHaveLength(1);
 
-  // and the privacy sample works the same way
+  // and the privacy sample works the same way (shown as saved results, with no request)
   await page.goto("/");
   await page.getByRole("button", { name: "Try a privacy policy" }).first().click();
   await expect(page.locator("[data-saved]")).toContainText("Saved from a real Claude run on", { timeout: 5_000 });

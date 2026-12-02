@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { TEMPLATES } from "../src/lib/templates";
 
 // The home page: a clean hero, a preview built from a real saved review, the working quote check in
 // its own section, and the three samples. Mock model; nothing here calls Claude.
@@ -168,12 +167,14 @@ test.describe("Check a quote yourself", () => {
 });
 
 test.describe("the research paper sample", () => {
-  test("Try a research paper shows the saved review of the paper, with its credit and a way to run it live", async ({ page }) => {
+  test("Try a research paper shows the saved review of the paper, with its credit and the sign-in note", async ({ page }) => {
     await page.goto("/");
     await page.locator('section[aria-labelledby="hero-title"]').getByRole("button", { name: "Try a research paper" }).click();
     await expect(page.locator("[data-ledger-row]:visible")).toHaveCount(12, { timeout: 15_000 });
     await expect(page.locator("[data-saved]").first()).toContainText("Saved from a real Claude run on 2 Dec 2026");
-    await expect(page.getByRole("button", { name: "Run it live" })).toBeVisible();
+    // signed out there is no Run it live button, only a note (running it needs an account)
+    await expect(page.getByRole("button", { name: "Run it live" })).toHaveCount(0);
+    await expect(page.locator("[data-sign-in-to-run]")).toContainText("Sign in to run it live");
     const credit = page.locator("[data-credit]:visible").first();
     await expect(credit.getByRole("link", { name: "arXiv:2611.41215" })).toBeVisible();
     await expect(credit.getByRole("link", { name: "CC BY 4.0" })).toBeVisible();
@@ -194,17 +195,6 @@ test.describe("the research paper sample", () => {
     ]);
     // the credit sits right under the Step 2 buttons (the last credit on the page)
     await expect(page.locator("[data-credit]").last()).toContainText("Hyeonseok Kang");
-  });
-
-  test("the server reviews the paper by name for a signed-out visitor, and refuses any other name", async ({ request }) => {
-    const checklist = JSON.stringify(TEMPLATES.find((t) => t.id === "ml_papers"));
-    const ok = await request.post("/api/review", { multipart: { sample: "sample-research-paper.pdf", checklist } });
-    expect(ok.status()).toBe(200);
-    expect(await ok.text()).toContain('"type":"done"');
-    const bad = await request.post("/api/review", { multipart: { sample: "sample-research-paper.PDF", checklist } });
-    expect(bad.status()).toBe(400);
-    const other = await request.post("/api/review", { multipart: { sample: "../samples/sample-research-paper.pdf", checklist } });
-    expect(other.status()).toBe(400);
   });
 
   test("the paper PDF is served, and is the paper", async ({ request }) => {

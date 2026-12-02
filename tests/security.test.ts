@@ -108,6 +108,17 @@ test("every route either checks who is asking or is on the public list, with a r
   for (const k of Object.keys(PUBLIC)) assert.ok(routes.map((f) => rel(f).split("\\").join("/")).includes(k), `${k} is no longer a route`);
 });
 
+test("the review route turns a signed-out visitor away before it claims a usage slot or calls the model", () => {
+  const t = text.get(join(SRC, "app", "api", "review", "route.ts"))!;
+  const refuse = t.indexOf("if (!demo) return json(");
+  const claim = t.indexOf("claimSlot(");
+  const model = t.indexOf("reviewDocument(");
+  assert.ok(refuse > 0, "the signed-out refusal is there");
+  assert.ok(refuse < claim && claim < model, "refuse, then claim a slot, then call the model, in that order");
+  // a signed-in review is charged to that user's daily limit and to the global cap, in one claim
+  assert.match(t, /claimSlot\(account\?\.userId \?\? null, client\.model, limits\)/);
+});
+
 test("routes that take a body or an id validate it with zod or a shape check", () => {
   for (const f of files.filter((x) => /[\\/]api[\\/].*route\.ts$/.test(x))) {
     const t = text.get(f)!;
