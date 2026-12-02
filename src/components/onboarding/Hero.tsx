@@ -2,8 +2,10 @@
 
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { SAMPLES } from "@/lib/samples";
+import crop from "@/lib/home-crop.json";
+import { findSample, SAMPLES } from "@/lib/samples";
 import type { ReviewSession } from "@/components/review/useReviewSession";
+import { HeroPage } from "./HeroPage";
 
 // The first screen says one thing and offers three ways in: the headline, a short line under it, and
 // the three samples. The note under the buttons says what the samples are, because they are not all
@@ -12,8 +14,9 @@ export function Hero({ session }: { session: ReviewSession }) {
   const busy = session.running || session.loadingSample !== null;
   const real = SAMPLES.find((s) => s.credit)?.credit;
   return (
-    <section aria-labelledby="hero-title" className="py-14 sm:py-24">
-      <h1 id="hero-title" className="font-serif max-w-3xl text-[2.35rem] leading-[1.04] font-semibold text-ink sm:text-[3.6rem]">
+    <section aria-labelledby="hero-title" className="grid items-center gap-10 py-14 sm:py-20 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-14 lg:py-24">
+      <div>
+      <h1 id="hero-title" className="font-serif max-w-3xl text-[2.35rem] leading-[1.04] font-semibold text-ink sm:text-[3.1rem] xl:text-[3.5rem]">
         Every answer carries a quote. The code checks the quote.
       </h1>
       <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-muted sm:text-[17px]">
@@ -44,6 +47,18 @@ export function Hero({ session }: { session: ReviewSession }) {
         )}
       </p>
       {session.sampleError && <p className="mt-2 text-sm text-danger">{session.sampleError}</p>}
+      </div>
+      {/* Beside the text from 1024px, below the buttons from 640px, and left out on a phone, where it
+          would crowd the first screen and repeat the page shown a little further down. */}
+      <div className="hidden max-w-md pb-3 sm:block lg:max-w-none">
+        <HeroPage
+          disabled={busy}
+          onOpen={() => {
+            const sample = findSample(crop.file);
+            if (sample) void session.loadSample(sample, { run: true });
+          }}
+        />
+      </div>
     </section>
   );
 }

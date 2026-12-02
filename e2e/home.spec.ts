@@ -20,7 +20,7 @@ test.describe("hero and layout", () => {
     const hero = page.locator('section[aria-labelledby="hero-title"]');
     await expect(hero.getByRole("heading", { level: 1 })).toContainText("Every answer carries a quote");
     await expect(hero).toContainText("research papers, contracts, privacy policies or leases");
-    const buttons = await hero.getByRole("button").allInnerTexts();
+    const buttons = await hero.getByRole("button", { name: /^Try a / }).allInnerTexts();
     expect(buttons.map((t) => t.trim())).toEqual(["Try a research paper", "Try a contract", "Try a privacy policy"]);
     // nothing busy beside it: the quote check is not in the hero
     await expect(hero.locator("[data-live-verdict]")).toHaveCount(0);
@@ -210,3 +210,115 @@ test("the Accuracy page says its numbers are for contracts only", async ({ page 
   await expect(page.getByText(/for the contracts checklist only/i).first()).toBeVisible();
   await expect(page.getByText(/research papers, privacy policies and leases have not been measured/i).first()).toBeVisible();
 });
+
+// ---- the picture beside the headline --------------------------------------------------------
+
+const heroCrop = JSON.parse(readFileSync("src/lib/home-crop.json", "utf8")) as { page: number; quote: string; width: number; height: number; image: string; rects: unknown[] };
+
+test.describe("the hero picture", () => {
+  test("it is a crop of the paper's page, with the real page number, and clicking it opens the paper sample", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    const pic = page.locator("[data-hero-page]");
+    await expect(pic).toBeVisible();
+    const img = pic.locator("img");
+    await expect(img).toHaveAttribute("alt", new RegExp(`page ${heroCrop.page} of the sample research paper`));
+    await expect(img).toHaveAttribute("alt", new RegExp(heroCrop.quote.slice(0, 30)));
+    // it loaded, at the size it was made at, and the page reserved exactly that shape
+    await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(heroCrop.width);
+    expect(await img.getAttribute("width")).toBe(String(heroCrop.width));
+    expect(await img.getAttribute("height")).toBe(String(heroCrop.height));
+    // one highlight box per line, and the mark carries the real page
+    await expect(pic.locator("[data-hp-rect]")).toHaveCount(heroCrop.rects.length);
+    await expect(pic.locator("[data-hp-mark]")).toHaveText(`Verified · p.${heroCrop.page}`);
+
+    await pic.getByRole("button", { name: /Open the sample research paper review/ }).click();
+    await expect(page.locator("[data-ledger-row]:visible")).toHaveCount(12, { timeout: 15_000 });
+    await expect(page.locator("[data-saved]").first()).toBeVisible();
+    await expect(page.getByText("What hardware and training time or compute budget").first()).toBeVisible();
+  });
+
+  for (const [w, h] of [[1440, 900], [1024, 768]] as const) {
+    test(`it sits beside the headline and does not push the page sideways (${w})`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto("/");
+      const head = await page.locator("#hero-title").boundingBox();
+      const pic = await page.locator("[data-hero-page]").boundingBox();
+      expect(head && pic).toBeTruthy();
+      expect(pic!.x).toBeGreaterThanOrEqual(head!.x + head!.width - 40); // to the right of the headline
+      expect(pic!.y).toBeLessThan(head!.y + head!.height + 200); // level with the text, not pushed below it
+      expect(pic!.x + pic!.width).toBeLessThanOrEqual(w);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+  }
+
+  test("the page does not jump while the picture loads", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.route("**/home-paper-page.webp", async (route) => {
+      await new Promise((r) => setTimeout(r, 1200)); // slow, so the picture is not there at first
+      await route.continue();
+    });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const box = page.locator("[data-hero-page]");
+    await expect(box).toBeVisible();
+    expect(await box.locator("img").evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(0); // not loaded yet
+    const before = await box.boundingBox();
+    const sectionBefore = await page.locator('section[aria-labelledby="hero-title"]').boundingBox();
+    await expect.poll(() => box.locator("img").evaluate((el) => (el as HTMLImageElement).naturalWidth), { timeout: 10_000 }).toBe(heroCrop.width);
+    const after = await box.boundingBox();
+    const sectionAfter = await page.locator('section[aria-labelledby="hero-title"]').boundingBox();
+    expect(Math.abs(after!.height - before!.height)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after!.width - before!.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(sectionAfter!.height - sectionBefore!.height)).toBeLessThanOrEqual(1);
+  });
+
+  test("the highlight sweeps once and the mark appears, in under a second and a half, with transform and opacity only", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+    const pic = page.locator("[data-hero-page]");
+    await expect(pic).toHaveAttribute("data-state", "play");
+    const anims = await pic.evaluate((el) =>
+      el.getAnimations({ subtree: true }).map((a) => {
+        const e = a.effect as KeyframeEffect;
+        return { end: e.getComputedTiming().endTime as number, props: [...new Set(e.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !["offset", "easing", "composite", "computedOffset"].includes(k)) };
+      }),
+    );
+    expect(anims.length).toBe(heroCrop.rects.length + 1); // each line, and the mark
+    for (const a of anims) expect(a.props.every((p) => p === "opacity" || p === "transform")).toBe(true);
+    expect(Math.max(...anims.map((a) => a.end))).toBeLessThanOrEqual(1500);
+    // when it is done, every box is fully drawn and the mark is shown
+    await expect.poll(() => opacityOf(page, "[data-hp-mark]"), { timeout: 3000 }).toBe(1);
+    for (const t of await pic.locator("[data-hp-rect]").evaluateAll((els) => els.map((e) => getComputedStyle(e).transform))) expect(["none", "matrix(1, 0, 0, 1, 0, 0)"]).toContain(t);
+  });
+
+  test.describe("with reduced motion", () => {
+    test.use({ reducedMotion: "reduce" });
+    test("the finished picture is shown at once, with nothing animating", async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto("/");
+      const pic = page.locator("[data-hero-page]");
+      await expect(pic).toBeVisible();
+      expect(await opacityOf(page, "[data-hp-mark]")).toBe(1);
+      for (const t of await pic.locator("[data-hp-rect]").evaluateAll((els) => els.map((e) => getComputedStyle(e).transform))) expect(["none", "matrix(1, 0, 0, 1, 0, 0)"]).toContain(t);
+      expect(await pic.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+    });
+  });
+
+  test("on a phone it is left out, and the picture is not even downloaded", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().includes("home-paper-page.webp")) asked.push(r.url());
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("[data-hero-page]")).toBeHidden();
+    expect(asked).toEqual([]);
+    // and it is downloaded on a wide screen
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.reload();
+    await expect.poll(() => asked.length).toBeGreaterThan(0);
+  });
+});
+
