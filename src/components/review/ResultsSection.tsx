@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, FileJson, FileSpreadsheet, Printer } from "lucide-react";
+import { Download, FileJson, FileSpreadsheet, Plus, Printer } from "lucide-react";
 import { useMemo, useState } from "react";
 import { cn } from "@/components/ui/cn";
 import { Popover } from "@/components/ui/Popover";
@@ -49,6 +49,7 @@ export function ResultsSection({
   options,
   onCopyCitation,
   canCite,
+  onNewReview,
 }: {
   session: ReviewSession;
   fill: boolean;
@@ -59,8 +60,13 @@ export function ResultsSection({
   options: ViewOptions;
   onCopyCitation: () => void;
   canCite: boolean;
+  onNewReview?: () => void; // on a phone the header has no room for it, so it sits beside Export and More
 }) {
-  const { emptyDocs, results, items, selected } = session;
+  const { emptyDocs, results, selected } = session;
+  // What the answers on screen are read against: the questions they were made for. The checklist
+  // in the setup panel can be edited or swapped afterwards without touching these.
+  const items = session.resultItems;
+  const editingItems = session.items;
   const { filter, setFilter, query, setQuery, setView, density, setDensity: pickDensity } = prefs;
   const [docChoice, setDocChoice] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
@@ -107,6 +113,7 @@ export function ResultsSection({
           onSelect={(itemId) => session.setSelected({ file: activeName, itemId })}
           onHover={onHover}
           anchorId={firstFoundId}
+          onClearFilter={() => { setFilter("all"); setQuery(""); }}
         />
       ) : null
     ) : view === "compare" ? (
@@ -126,6 +133,13 @@ export function ResultsSection({
         id="results-title"
         right={
           <>
+            {onNewReview && (
+              <span className="sm:hidden">
+                <Button size="sm" onClick={onNewReview} data-new-review>
+                  <Plus className="h-3.5 w-3.5" aria-hidden /> New review
+                </Button>
+              </span>
+            )}
             <Popover
               label={
                 <>
@@ -180,6 +194,18 @@ export function ResultsSection({
       {doneDocs.length > 0 && (
         <div className="mt-3">
           <CountBar counts={counts} filter={filter} onFilter={setFilter} />
+          {isFiltering(filter, query) && (
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border border-line bg-surface-2 px-3 py-1.5 text-xs text-ink" data-filter-status role="status">
+              <span>
+                Showing {matchCount(reviews, filter, query)} of {counts.found + counts.not_found + counts.unsupported} answers
+                {filter !== "all" && <> · {STATUS_LABELS[filter]} only</>}
+                {query.trim() !== "" && <> · search &ldquo;{query.trim()}&rdquo;</>}
+              </span>
+              <button type="button" className="font-medium text-verified-ink underline underline-offset-2" onClick={() => { setFilter("all"); setQuery(""); }}>
+                Show all
+              </button>
+            </p>
+          )}
         </div>
       )}
 
@@ -214,7 +240,7 @@ export function ResultsSection({
 
       {doneDocs.length > 0 && (
         <div className="mt-3">
-          <AskBar onAsk={session.ask} asking={session.asking} onCancel={session.cancelAsk} pendingCount={doneDocs.reduce((n, [, r]) => n + pendingItems(items, r.review).length, 0) > 0 ? Math.max(...doneDocs.map(([, r]) => pendingItems(items, r.review).length)) : 0} />
+          <AskBar onAsk={session.ask} asking={session.asking} onCancel={session.cancelAsk} pendingCount={doneDocs.reduce((n, [, r]) => n + pendingItems(editingItems, r.review).length, 0) > 0 ? Math.max(...doneDocs.map(([, r]) => pendingItems(editingItems, r.review).length)) : 0} />
         </div>
       )}
 
@@ -247,7 +273,11 @@ export function ResultsSection({
           was &ldquo;{STATUS_LABELS.not_found}&rdquo;. The checklist may not fit {emptyDocs.length === 1 ? "this document" : "these documents"}. Try a different template or write your own questions.
         </div>
       )}
-      {session.checklistChanged && <p className="mt-2 text-xs text-ink-muted">You edited the checklist after running. Run again to fill in new questions.</p>}
+      {session.checklistChanged && (
+        <p className="mt-2 text-xs text-ink-muted" data-checklist-changed>
+          The checklist in the setup panel is not the one these answers were made with. The answers above are still for the questions that were asked. Run again to use the new checklist.
+        </p>
+      )}
 
       {view === "ledger" && (doneDocs.length > 1 || pending.length > 0) && (
         <div className="mt-3 border border-line bg-surface" aria-label="Documents">

@@ -5,7 +5,7 @@ import { useMemo, useRef, type KeyboardEvent } from "react";
 import { cn } from "@/components/ui/cn";
 import { checkReason, oneLine } from "@/lib/display";
 import { buildReadout } from "@/lib/readout";
-import { matchesFilter, type StatusFilter } from "@/lib/summary";
+import { isFiltering, matchesFilter, type StatusFilter } from "@/lib/summary";
 import type { ChecklistItem, DocumentReview, VerifiedAnswer } from "@/lib/types";
 import { DocumentIndex } from "@/lib/verify";
 
@@ -32,6 +32,7 @@ export interface LedgerProps {
   onSelect: (itemId: string) => void;
   onHover: (itemId: string | null) => void;
   anchorId: string | null; // the row the first-time tip points at
+  onClearFilter?: () => void; // reset the filter and the search
 }
 
 function StateCell({ status, className }: { status: VerifiedAnswer["status"]; className?: string }) {
@@ -44,7 +45,7 @@ function StateCell({ status, className }: { status: VerifiedAnswer["status"]; cl
   );
 }
 
-export function Ledger({ review, items, pages, filter, query, selectedId, hoverId, inView, onSelect, onHover, anchorId }: LedgerProps) {
+export function Ledger({ review, items, pages, filter, query, selectedId, hoverId, inView, onSelect, onHover, anchorId, onClearFilter }: LedgerProps) {
   const list = useRef<HTMLOListElement>(null);
   const index = useMemo(() => new DocumentIndex(pages), [pages]);
 
@@ -62,7 +63,19 @@ export function Ledger({ review, items, pages, filter, query, selectedId, hoverI
     btns[to]?.focus();
   }
 
-  if (rows.length === 0) return <p className="px-4 py-10 text-center text-sm text-ink-muted">No answers match. Clear the filter or the search to see every question.</p>;
+  if (rows.length === 0) {
+    const filtering = isFiltering(filter, query);
+    return (
+      <div className="px-4 py-10 text-center text-sm text-ink-muted" data-no-match>
+        <p>{filtering ? "No answers match the filter or the search." : "There are no answers to show for this document."}</p>
+        {filtering && onClearFilter && (
+          <button type="button" className="mt-2 font-medium text-verified-ink underline underline-offset-2" onClick={onClearFilter}>
+            Show all answers
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <ol ref={list} onKeyDown={onKey} aria-label={`Answers for ${review.documentName}. Arrow keys move between rows, Enter opens one.`} className="divide-y divide-line">

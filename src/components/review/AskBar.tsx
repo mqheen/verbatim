@@ -48,8 +48,13 @@ export function AskBar({ onAsk, asking, onCancel, pendingCount }: { onAsk: (ques
         </span>
       )}
       {!asking && pendingCount > 0 && (
-        <button type="button" onClick={() => void onAsk()} className="label border border-line-strong px-2 py-1 hover:bg-surface-2 hover:text-ink">
-          {pendingCount} question{pendingCount === 1 ? " is" : "s are"} in the checklist but not answered yet. Ask {pendingCount === 1 ? "it" : "them"}
+        <button
+          type="button"
+          onClick={() => void onAsk()}
+          data-ask-pending
+          className="label w-full min-w-0 whitespace-normal border border-line-strong px-2 py-1.5 text-left leading-snug break-words hover:bg-surface-2 hover:text-ink"
+        >
+          {pendingCount} question{pendingCount === 1 ? " in the checklist has" : "s in the checklist have"} no answer yet. Ask {pendingCount === 1 ? "it" : "them"} now.
         </button>
       )}
     </form>

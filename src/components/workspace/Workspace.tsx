@@ -20,11 +20,13 @@ export function Workspace({
   results,
   viewer,
   viewerWide = false,
+  viewerHint = null,
 }: {
   setup: ReactNode;
   results: ReactNode;
   viewer: ReactNode | null; // null when nothing is selected
   viewerWide?: boolean; // wider viewer, for side notes
+  viewerHint?: ReactNode; // shown in the viewer's place on wide screens when nothing is selected
 }) {
   const wide = useMediaQuery("(min-width: 1024px)", true);
   const viewerOpenAtStart = viewer !== null;
@@ -113,10 +115,16 @@ export function Workspace({
         {results}
       </section>
 
-      {viewerOpen && (
+      {viewerOpen ? (
         <aside aria-label="Document viewer" className={cn("animate-fade-in overflow-hidden border-l border-rule bg-paper", viewerWide ? "w-[min(58vw,860px)]" : "w-[min(46vw,680px)]")}>
           {viewer}
         </aside>
+      ) : (
+        viewerHint && (
+          <aside aria-label="Document preview" className="w-[min(46vw,680px)] overflow-hidden border-l border-rule bg-surface-2">
+            {viewerHint}
+          </aside>
+        )
       )}
     </div>
   );

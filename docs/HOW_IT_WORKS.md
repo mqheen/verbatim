@@ -83,6 +83,8 @@ PDF --unpdf--> text per page --+--> Claude (structured output) --> answers + quo
 
 **Two at a time.** `queue.ts` decides which waiting documents to start given what is running. A finished, failed or cancelled document frees its slot, so one failure never blocks the others.
 
+**Results keep their own questions.** An answer is tied to the question it was made for, so the results on screen are always read against the checklist as it was when they were made (`runChecklist` in `useReviewSession.ts`), never against the checklist being edited in the setup panel. Editing or swapping the checklist afterwards changes only the next run, and a short notice says so. Before this, swapping the template after a run emptied the table, showed "not answered yet" and "you edited the checklist" messages, and left the document panel blank. The filter and the search reset whenever the results are replaced, and a filter that is on always says so, with a Show all button.
+
 **One checklist schema.** The server route, file import, share links (`#c=` plus the checklist, base64url) and saved lists all go through `parseChecklist`, so nothing from outside is used before it is validated.
 
 **Demo mode** (`VERBATIM_DEMO=1`). The server refuses uploads and accepts only the name of a sample from a fixed list. Reviews are counted per IP (sliding window) and per day, in memory. A refused request uses nothing up. The limits and their weaknesses on serverless hosting are written in `ratelimit.ts`. `/api/config` is read per request so the build does not bake in the build machine's mode.

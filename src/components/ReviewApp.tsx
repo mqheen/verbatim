@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { decodeShare } from "@/lib/checklist-io";
@@ -20,6 +21,9 @@ import { HowCheckWorks } from "@/components/onboarding/HowCheckWorks";
 import { ShortcutsDialog } from "@/components/onboarding/ShortcutsDialog";
 import { useHotkey } from "@/components/onboarding/useHotkey";
 import { useTips } from "@/components/onboarding/useTips";
+import { useAuth } from "@/components/account/AuthProvider";
+import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
 import { ToastProvider, useToast } from "@/components/ui/Toast";
 import { useMediaQuery } from "@/components/ui/useMediaQuery";
 import { usageBreakdown } from "@/lib/run-status";
@@ -28,6 +32,7 @@ import { Workspace } from "@/components/workspace/Workspace";
 import { ChecklistPanel } from "./review/ChecklistPanel";
 import { DetailPanel } from "./review/DetailPanel";
 import { PrintReport } from "./review/PrintReport";
+import { ViewerHint } from "./review/ViewerHint";
 import { ResultsSection } from "./review/ResultsSection";
 import type { SavedWorkspace } from "@/lib/saved-view";
 import Link from "next/link";
@@ -71,11 +76,38 @@ function ReviewAppInner({ saved }: { saved?: SavedWorkspace }) {
   const [hoverId, setHoverId] = useState<string | null>(null); // a row or a quote the pointer is on
   const [inViewIds, setInViewIds] = useState<string[]>([]); // answers whose quote is on screen in the viewer
   const inView = useMemo(() => new Set(inViewIds), [inViewIds]);
-  const { selected, results, items, files } = session;
+  const { selected, results, files } = session;
+  // The questions the answers on screen were made for (not the checklist being edited in the setup panel).
+  const items = session.resultItems;
   const hasResults = Object.keys(results).length > 0;
   const hasFound = Object.values(results).some((r) => r.state === "done" && r.review.answers.some((a) => a.status === "found"));
 
   useHotkey("?", () => setShortcutsOpen(true));
+
+  // A new run, a new sample or a new review replaces the results, so a filter or search left from
+  // the old ones must not carry over and hide the new answers.
+  const { setFilter, setQuery } = prefs;
+  useEffect(() => {
+    setFilter("all");
+    setQuery("");
+  }, [session.runId, setFilter, setQuery]);
+
+  // Starting over. A saved review lives in History, so signed in there is nothing to lose. Signed
+  // out, the review is only kept in this browser, so say so first. A running review would be stopped.
+  const auth = useAuth();
+  const [confirmNew, setConfirmNew] = useState(false);
+  const unsavedWork = !auth.user && Object.values(results).some((r) => r.state === "done" && !r.saved);
+  const startNewReview = () => {
+    if (saved) {
+      router.push("/");
+      return;
+    }
+    if (session.running || unsavedWork) {
+      setConfirmNew(true);
+      return;
+    }
+    void session.newReview().then(() => window.scrollTo(0, 0));
+  };
 
   // Ctrl+K or Cmd+K opens the command palette, even while typing in a field.
   useEffect(() => {
@@ -191,9 +223,13 @@ function ReviewAppInner({ saved }: { saved?: SavedWorkspace }) {
     { id: "page-eval", group: "Help", label: "Accuracy", run: () => router.push("/eval") },
   );
 
+  if (hasResults) commands.push({ id: "new-review", group: "Run", label: "Start a new review", run: startNewReview });
+
   const sel = selected ? results[selected.file] : undefined;
+  // A selection that points at a question these results do not have is ignored, so the viewer shows
+  // its hint instead of an empty panel.
   const viewer =
-    selected && sel?.state === "done" ? (
+    selected && sel?.state === "done" && items.some((i) => i.id === selected.itemId) ? (
       <DetailPanel
         key={selected.file}
         items={items}
@@ -219,6 +255,20 @@ function ReviewAppInner({ saved }: { saved?: SavedWorkspace }) {
       {session.demo && <DemoBanner />}
       <AppHeader
         quiet={hasResults}
+        onHome={(e) => {
+          if (!hasResults || saved) return; // a normal link: the start page, or away from a saved review
+          e.preventDefault();
+          startNewReview();
+        }}
+        newReview={
+          hasResults ? (
+            <span className="hidden sm:block">
+              <Button size="sm" onClick={startNewReview} data-new-review>
+                <Plus className="h-3.5 w-3.5" aria-hidden /> New review
+              </Button>
+            </span>
+          ) : undefined
+        }
         status={
           saved ? (
             <p className="flex min-w-0 items-center gap-2 text-sm">
@@ -248,8 +298,9 @@ function ReviewAppInner({ saved }: { saved?: SavedWorkspace }) {
                 <UploadPanel session={view} />
               </>
             }
-            results={<ResultsSection session={view} fill={wide} hoverId={hoverId} onHover={setHoverId} inView={inView} prefs={prefs} options={options} onCopyCitation={() => void copyCitation()} canCite={Boolean(selected && doneReview?.answers.find((x) => x.itemId === selected.itemId)?.quotes.length)} />}
+            results={<ResultsSection session={view} fill={wide} hoverId={hoverId} onHover={setHoverId} inView={inView} prefs={prefs} options={options} onNewReview={startNewReview} onCopyCitation={() => void copyCitation()} canCite={Boolean(selected && doneReview?.answers.find((x) => x.itemId === selected.itemId)?.quotes.length)} />}
             viewer={viewer}
+            viewerHint={<ViewerHint />}
             viewerWide={options.notes && wide}
           />
         </main>
@@ -277,6 +328,31 @@ function ReviewAppInner({ saved }: { saved?: SavedWorkspace }) {
         fallback={doneNames.length > 0 && !session.asking && !session.running ? { label: (q) => `Ask this as a new question: \u201c${q}\u201d`, hint: "Enter", run: (q) => void session.ask(q) } : undefined}
       />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <Dialog
+        open={confirmNew}
+        onClose={() => setConfirmNew(false)}
+        title="Start a new review?"
+        description={
+          <>
+            {session.running && <>A review is still running, and starting a new one stops it. </>}
+            {unsavedWork && <>This review is only kept in this browser, and starting a new one replaces it. Export it first if you want to keep it, or sign in to save your reviews.</>}
+          </>
+        }
+        footer={
+          <>
+            <Button onClick={() => setConfirmNew(false)}>Keep this review</Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setConfirmNew(false);
+                void session.newReview().then(() => window.scrollTo(0, 0));
+              }}
+            >
+              Start a new review
+            </Button>
+          </>
+        }
+      />
     </>
   );
 }

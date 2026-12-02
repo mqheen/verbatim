@@ -59,6 +59,13 @@ export function useReviewSession(initial?: SavedWorkspace) {
   const [results, setResults] = useState<Record<string, FileResult>>(() => initialResults(initial));
   const [running, setRunning] = useState(false);
   const [selected, setSelected] = useState<Selected | null>(null);
+  // The checklist the results on screen were made with. The answers are tied to these questions,
+  // so the results are read against this copy and never against the checklist being edited, which
+  // can be changed or swapped for another template after a run without touching the results.
+  const [runChecklist, setRunChecklist] = useState<Checklist | null>(() => initial?.checklist ?? null);
+  // Counts up whenever the results on screen are replaced or cleared, so the page can reset
+  // anything that belonged to the old results (the filter and the search).
+  const [runId, setRunId] = useState(0);
   const toast = useToast();
   const [asking, setAsking] = useState(false);
   const askCtl = useRef<AbortController | null>(null);
@@ -137,6 +144,8 @@ export function useReviewSession(initial?: SavedWorkspace) {
   const [sampleError, setSampleError] = useState<string | null>(null);
 
   const items = checklist.items;
+  const resultItems = runChecklist?.items ?? items;
+  const resultsName = runChecklist?.name ?? checklist.name;
 
   // Free server-side look at each PDF: page count and a document type guess.
   // It is only a convenience, so a failure is shown but never blocks a review.
@@ -226,6 +235,8 @@ export function useReviewSession(initial?: SavedWorkspace) {
     j.status.set(file.name, "done");
     j.files.set(file.name, file);
     j.checklist = list;
+    setRunChecklist(list);
+    setRunId((n) => n + 1);
     const ms = saved.review.usage.latencyMs;
     setResults({
       [file.name]: { state: "done", review: saved.review, pages: saved.pages, timings: { extractMs: null, modelMs: ms, checkMs: null, totalMs: ms }, saved: { date: SAVED.generatedAt, model: SAVED.model } },
@@ -242,6 +253,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
     if (isBusy([...j.status.values()])) return;
     j.status.set(name, "waiting");
     setSelected(null); // the answers will be new, so the viewer reopens on the first verified one
+    setRunId((n) => n + 1);
     setResults((r) => ({ ...r, [name]: { state: "waiting" } }));
     pump();
   }
@@ -361,6 +373,8 @@ export function useReviewSession(initial?: SavedWorkspace) {
       fresh[f.name] = { state: "waiting" };
     }
     setSelected(null);
+    setRunChecklist(checklist);
+    setRunId((n) => n + 1);
     setResults(fresh);
     pump();
   }
@@ -476,6 +490,13 @@ export function useReviewSession(initial?: SavedWorkspace) {
       }
     };
     await Promise.all([worker(), worker()]);
+    // The results now also answer these questions, so they are part of what the results are read against.
+    setRunChecklist((rc) => {
+      const base = rc ?? checklist;
+      const have = new Set(base.items.map((i) => i.id));
+      const extra = list.filter((i) => !have.has(i.id));
+      return extra.length ? { ...base, id: added ? "custom" : base.id, items: [...base.items, ...extra] } : base;
+    });
     askCtl.current = null;
     setAsking(false);
     if (ctl.signal.aborted) return false;
@@ -541,6 +562,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
     }
     j.checklist = rec.checklist;
     setChecklist(rec.checklist);
+    setRunChecklist(rec.checklist);
     setFilesRaw(restoredFiles);
     setResults(next);
     setSavedAt(rec.savedAt);
@@ -571,7 +593,35 @@ export function useReviewSession(initial?: SavedWorkspace) {
     setSelected(null);
     setSavedAt(null);
     setRunning(false);
+    setRunChecklist(null);
+    setRunId((n) => n + 1);
     toast({ title: "Session cleared", description: "The saved results and PDFs were removed from this browser.", tone: "success" });
+  }
+
+  // Back to the start page with nothing loaded. Stops anything still running. A saved review stays
+  // in History (the account keeps it). Signed out, the copy kept in this browser is replaced too,
+  // so a reload does not bring the old one back. The checklist you chose stays.
+  async function newReview() {
+    const j = jobs.current;
+    for (const c of j.controllers.values()) c.abort();
+    j.status.clear();
+    j.files.clear();
+    j.checklist = null;
+    docIds.current.clear();
+    reviewIdRef.current = null;
+    setSavedReviewId(null);
+    if (!auth.user && !initial) {
+      await deleteRecord();
+      writeString(KEYS.hasSession, null);
+      setSavedAt(null);
+    }
+    setResults({});
+    setFilesRaw([]);
+    setInspections({});
+    setSelected(null);
+    setRunChecklist(null);
+    setRunning(false);
+    setRunId((n) => n + 1);
   }
 
   const totals = useMemo(() => {
@@ -608,17 +658,17 @@ export function useReviewSession(initial?: SavedWorkspace) {
   const doneReviews = () => Object.entries(results).map(([name, r]): [string, DocumentReview | null] => [name, r.state === "done" ? r.review : null]);
 
   function exportCsv() {
-    download("verbatim-results.csv", buildCsv(items, doneReviews()), "text/csv");
+    download("verbatim-results.csv", buildCsv(resultItems, doneReviews()), "text/csv");
     toast({ title: "CSV downloaded", tone: "success" });
   }
   function exportJson() {
     const now = new Date();
-    download("verbatim-results.json", reportToJson(buildReport(checklist.name, items, doneReviews(), now), now), "application/json");
+    download("verbatim-results.json", reportToJson(buildReport(resultsName, resultItems, doneReviews(), now), now), "application/json");
     toast({ title: "JSON downloaded", tone: "success" });
   }
   const report = useMemo(
-    () => buildReport(checklist.name, items, Object.entries(results).map(([name, r]): [string, DocumentReview | null] => [name, r.state === "done" ? r.review : null])),
-    [checklist.name, items, results],
+    () => buildReport(resultsName, resultItems, Object.entries(results).map(([name, r]): [string, DocumentReview | null] => [name, r.state === "done" ? r.review : null])),
+    [resultsName, resultItems, results],
   );
   function printReport() {
     window.print();
@@ -630,15 +680,20 @@ export function useReviewSession(initial?: SavedWorkspace) {
     .filter(([, r]) => r.state === "done" && nothingInDocument(r.review))
     .map(([name]) => name);
 
-  // True when the checklist has questions that no finished document answered,
-  // which means it was edited after the run.
+  // True when the checklist being edited has a question (or a wording) that the results on screen
+  // were not made with, which means it was changed or swapped after the run. The results
+  // themselves are not affected: they are read against the questions that were asked.
   const checklistChanged =
+    runChecklist !== null &&
     Object.values(results).some((r) => r.state === "done") &&
-    items.some((it) => !Object.values(results).some((r) => r.state === "done" && r.review.answers.some((a) => a.itemId === it.id)));
+    items.some((it) => !runChecklist.items.some((r) => r.id === it.id && r.question === it.question));
 
   return {
     checklist,
     items,
+    resultItems,
+    runId,
+    newReview,
     files,
     demo,
     addFiles,
