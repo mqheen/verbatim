@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { decodeShare } from "@/lib/checklist-io";
-import { SAMPLES } from "@/lib/samples";
+import { findSample, SAMPLES } from "@/lib/samples";
 import { TEMPLATES } from "@/lib/templates";
 import { stepAnswer } from "@/lib/answer-nav";
 import { citation, STATUS_LABELS } from "@/lib/display";
@@ -18,6 +18,9 @@ import { FirstHint } from "@/components/onboarding/FirstHint";
 import { HelpMenu } from "@/components/onboarding/HelpMenu";
 import { Hero } from "@/components/onboarding/Hero";
 import { HowCheckWorks } from "@/components/onboarding/HowCheckWorks";
+import { QuoteCheckSection } from "@/components/onboarding/QuoteCheckSection";
+import { ScrollPreview } from "@/components/onboarding/ScrollPreview";
+import type { HomePreview } from "@/lib/home-preview";
 import { ShortcutsDialog } from "@/components/onboarding/ShortcutsDialog";
 import { useHotkey } from "@/components/onboarding/useHotkey";
 import { useTips } from "@/components/onboarding/useTips";
@@ -63,7 +66,7 @@ function ShareLinkLoader({ onLoad }: { onLoad: (c: import("@/lib/types").Checkli
 
 // The page shell. Before any run it shows the landing page (hero, setup,
 // explainer). Once results exist it switches to the three-zone workspace.
-function ReviewAppInner({ saved }: { saved?: SavedWorkspace }) {
+function ReviewAppInner({ saved, preview }: { saved?: SavedWorkspace; preview?: HomePreview | null }) {
   const session = useReviewSession(saved);
   const toast = useToast();
   const tips = useTips();
@@ -307,7 +310,18 @@ function ReviewAppInner({ saved }: { saved?: SavedWorkspace }) {
       ) : (
         <main data-landing className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 sm:px-6 print:hidden">
           <Hero session={view} />
-          <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+          {preview && (
+            <ScrollPreview
+              preview={preview}
+              disabled={session.running || session.loadingSample !== null}
+              onOpen={() => {
+                const sample = findSample(preview.file);
+                if (sample) void session.loadSample(sample, { run: true });
+              }}
+            />
+          )}
+          <QuoteCheckSection />
+          <div className="mt-14 grid gap-6 sm:mt-20 lg:grid-cols-[1fr_1fr]">
             <ChecklistPanel session={view} />
             <UploadPanel session={view} />
           </div>
@@ -357,10 +371,10 @@ function ReviewAppInner({ saved }: { saved?: SavedWorkspace }) {
   );
 }
 
-export default function ReviewApp({ saved }: { saved?: SavedWorkspace }) {
+export default function ReviewApp({ saved, preview }: { saved?: SavedWorkspace; preview?: HomePreview | null }) {
   return (
     <ToastProvider>
-      <ReviewAppInner saved={saved} />
+      <ReviewAppInner saved={saved} preview={preview} />
     </ToastProvider>
   );
 }

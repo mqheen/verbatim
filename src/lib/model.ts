@@ -87,6 +87,8 @@ export class AnthropicClient implements ModelClient {
   constructor(
     readonly model: string = process.env.REVIEW_MODEL || "claude-sonnet-5-5",
     private effort: "low" | "medium" | "high" = (process.env.REVIEW_EFFORT as "low" | "medium" | "high") || "medium",
+    // The most output tokens one review may use. A script that must stay under a dollar cap lowers it.
+    private maxTokens: number = 16000,
   ) {
     // Reads ANTHROPIC_API_KEY from the environment. Server side only.
     this.client = new Anthropic();
@@ -97,7 +99,7 @@ export class AnthropicClient implements ModelClient {
     const response = await this.client.messages.create(
       {
         model: this.model,
-        max_tokens: 16000,
+        max_tokens: this.maxTokens,
         system: SYSTEM_PROMPT,
         messages: [{ role: "user", content: buildUserPrompt(doc, checklist) }],
         output_config: {

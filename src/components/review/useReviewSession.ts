@@ -8,7 +8,6 @@ import { useToast } from "@/components/ui/Toast";
 import { cloneTemplate, slug } from "@/lib/checklist-edit";
 import { insertAt, MAX_ITEMS, moveItem as moveIn, setGuidance } from "@/lib/checklist-io";
 import { mergeReview, pendingItems } from "@/lib/ask-more";
-import { findSaved, SAVED } from "@/lib/saved-results";
 import { deleteRecord, loadRecord, saveRecord } from "@/lib/idb";
 import { KEYS, writeString } from "@/lib/storage";
 import { filesToKeep, parseSession, SESSION_VERSION, type SavedSession } from "@/lib/session-store";
@@ -214,8 +213,10 @@ export function useReviewSession(initial?: SavedWorkspace) {
       setSelected(null);
       if (opts.run) {
         // Saved results from a real run are shown instantly. "Run it live" runs the pipeline.
+        // The saved results are a large file, so they are loaded now and not with the page.
+        const { SAVED, findSaved } = await import("@/lib/saved-results");
         const saved = findSaved(SAVED, sample.file, next.items);
-        if (saved) showSaved(file, next, saved);
+        if (saved) showSaved(file, next, saved, { date: saved.generatedAt ?? SAVED.generatedAt, model: saved.model ?? SAVED.model });
         else void runWith([file], next);
       }
     } catch (err) {
@@ -227,7 +228,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
 
   // Show the saved results of a real Claude run on a sample, with the PDF loaded so
   // "Run it live" can run it for real.
-  function showSaved(file: File, list: Checklist, saved: { review: DocumentReview; pages: string[] }) {
+  function showSaved(file: File, list: Checklist, saved: { review: DocumentReview; pages: string[] }, meta: { date: string; model: string }) {
     const j = jobs.current;
     if (isBusy([...j.status.values()])) return;
     j.status.clear();
@@ -239,7 +240,7 @@ export function useReviewSession(initial?: SavedWorkspace) {
     setRunId((n) => n + 1);
     const ms = saved.review.usage.latencyMs;
     setResults({
-      [file.name]: { state: "done", review: saved.review, pages: saved.pages, timings: { extractMs: null, modelMs: ms, checkMs: null, totalMs: ms }, saved: { date: SAVED.generatedAt, model: SAVED.model } },
+      [file.name]: { state: "done", review: saved.review, pages: saved.pages, timings: { extractMs: null, modelMs: ms, checkMs: null, totalMs: ms }, saved: { date: meta.date, model: meta.model } },
     });
     const first = saved.review.answers.find((a) => a.status === "found");
     setSelected(first && window.matchMedia("(min-width: 1024px)").matches ? { file: file.name, itemId: first.itemId } : null);

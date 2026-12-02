@@ -10,6 +10,7 @@ import { useToast } from "@/components/ui/Toast";
 import { checklistMismatch } from "@/lib/doc-type";
 import { retentionText } from "@/lib/retention";
 import { SAMPLES } from "@/lib/samples";
+import { SampleCreditLine } from "./SampleCreditLine";
 import type { ReviewSession } from "./useReviewSession";
 
 export function UploadPanel({ session }: { session: ReviewSession }) {
@@ -92,6 +93,9 @@ export function UploadPanel({ session }: { session: ReviewSession }) {
           </Button>
         ))}
       </div>
+      {SAMPLES.filter((s) => s.credit).map((s) => (
+        <SampleCreditLine key={s.file} credit={s.credit!} className="mt-2" />
+      ))}
       {session.sampleError && <p className="mt-2 text-xs text-danger">{session.sampleError}</p>}
       {files.length > 0 && (
         <ul className="mt-3 space-y-1 text-sm">

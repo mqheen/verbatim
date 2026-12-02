@@ -44,6 +44,8 @@ PDF --unpdf--> text per page --+--> Claude (structured output) --> answers + quo
 | `src/lib/limits.ts`, `quota.ts` | The daily limits that protect the API bill: a pure decision, and the atomic database claim |
 | `src/lib/review-store.ts`, `history-data.ts`, `shared-data.ts` | Saving a review and its PDF, reading history, and reading a shared review by token |
 | `src/lib/retention.ts`, `src/app/api/cron/retention/route.ts` | How long files are kept, and the daily job that deletes what is due |
+| `src/lib/samples.ts`, `samples/CREDITS.md` | The three sample PDFs the app may serve (by exact name), the checklist each uses, and the credit for the one real paper |
+| `src/lib/home-preview.ts`, `src/components/onboarding/ScrollPreview.tsx` | The home page preview: one real answer from a saved review, built on the server, and the component that plays it once when it scrolls into view |
 | `src/lib/share.ts`, `export.ts`, `admin-stats.ts` | Share tokens and expiry, the "download my data" zip, and the owner dashboard's numbers |
 | `supabase/migrations/` | The database: tables, policies, the quota and admin functions, the private bucket |
 | `e2e/` | Playwright tests in mock mode: the sample flow, sign-in (test-only login), saved reviews, limits, retention, sharing, account, owner dashboard, hardening |
@@ -82,6 +84,10 @@ PDF --unpdf--> text per page --+--> Claude (structured output) --> answers + quo
 **The replay is built from data.** `buildReplay` takes a finished review. Each verified quote is placed with `locateQuote`. Each dropped quote is checked again with `DocumentIndex.check()`, which is deterministic, to get its real reason (not in the document, too short, or an ellipsis). `replayFrames` turns the steps into frames: walk page by page to where a kept quote was found, search every page for one that is missing, and for a quote rejected before any search (too short, ellipsis) do not search, because the code did not. Both are pure functions with tests. The spider only animates the frames.
 
 **Two at a time.** `queue.ts` decides which waiting documents to start given what is running. A finished, failed or cancelled document frees its slot, so one failure never blocks the others.
+
+**The home page preview is not staged.** The question, the model's quote, the page text, the highlight and the match details come from the saved review of a real run (`saved-results.json`), worked out on the server by `home-preview.ts` with the same code that places a highlight in the viewer, so the saved reviews are not sent to the browser with the page. If a quote cannot be placed, there is no preview at all rather than an invented one. The animation uses opacity and transform only, plays once, and is replaced by the finished state for people who ask for reduced motion.
+
+**The samples.** There are three: a real research paper under CC BY 4.0 (credited in `samples/CREDITS.md` and wherever it appears), and two fictional documents. A visitor, signed in or not, can press "Run it live" on any of them, and that is a real model call, so the daily call cap is sized from the saved runs' average cost (see `docs/DEPLOY.md`). Adding the paper, which costs about seven times a contract to review, is what moved the default cap from 16 to 5.
 
 **Results keep their own questions.** An answer is tied to the question it was made for, so the results on screen are always read against the checklist as it was when they were made (`runChecklist` in `useReviewSession.ts`), never against the checklist being edited in the setup panel. Editing or swapping the checklist afterwards changes only the next run, and a short notice says so. Before this, swapping the template after a run emptied the table, showed "not answered yet" and "you edited the checklist" messages, and left the document panel blank. The filter and the search reset whenever the results are replaced, and a filter that is on always says so, with a Show all button.
 

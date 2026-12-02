@@ -276,6 +276,34 @@ textarea:focus-visible {
 .hl-flash { animation: hl-flash 900ms var(--ease-out-quick) 1; }
 .animate-rise-in { animation: rise-in 240ms var(--ease-out-quick) both; }
 
+/* The home page preview: a few steps that play once when it scrolls into view. Opacity and
+   transform only, so it stays smooth. The steps wait (data-state="idle"), play when the section is
+   seen (data-state="play"), and are simply shown for people who ask for reduced motion. Each step's
+   delay is its --d. The whole sequence takes about 2.6 seconds. */
+@keyframes pv-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pv-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pv-pop {
+  from { opacity: 0; transform: scale(1.4); }
+  to { opacity: 1; transform: scale(1); }
+}
+.pv[data-state="idle"] .pv-step,
+.pv[data-state="idle"] .pv-fade,
+.pv[data-state="idle"] .pv-pop { opacity: 0; }
+.pv[data-state="play"] .pv-step { animation: pv-rise 450ms cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0ms) both; }
+.pv[data-state="play"] .pv-fade { animation: pv-fade 500ms ease-out var(--d, 0ms) both; }
+.pv[data-state="play"] .pv-pop { animation: pv-pop 350ms cubic-bezier(0.2, 0.9, 0.3, 1.2) var(--d, 0ms) both; }
+@media (prefers-reduced-motion: reduce) {
+  .pv .pv-step,
+  .pv .pv-fade,
+  .pv .pv-pop { opacity: 1 !important; transform: none !important; animation: none !important; }
+}
+
 @keyframes scan {
   from { transform: translateY(-4px); }
   to { transform: translateY(calc(var(--scan-height, 80px) - 2px)); }

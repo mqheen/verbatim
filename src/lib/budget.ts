@@ -6,10 +6,13 @@
 
 export const LIVE_MONTHLY_TARGET_USD = 5;
 
-// Model calls allowed per UTC day across all users. 16 calls at the measured cost of
-// the two sample documents (about $0.0103 each) is about $4.94 a month. Real documents
-// are longer than the samples, so the page limit and the per-user limit matter too.
-export const DEFAULT_GLOBAL_DAILY_CALLS = 16;
+// Model calls allowed per UTC day across all users. 5 calls at the measured average cost of the
+// three sample documents (about $0.033 each: a contract $0.0118, a privacy policy $0.0088 and a
+// research paper $0.0754) is about $4.90 a month. It was 16 while the two cheap samples were the only
+// ones. A visitor can run any sample live, and a paper costs about seven times a contract, so adding
+// the paper meant the old cap could have cost around $36 a month. Real documents are longer than the
+// short samples, so the page limit and the per-user limit matter too.
+export const DEFAULT_GLOBAL_DAILY_CALLS = 5;
 
 // How many calls a day fit a monthly budget at a given cost per document (30-day month).
 export function dailyCallsFor(monthlyBudgetUsd: number, costPerDocumentUsd: number): number {

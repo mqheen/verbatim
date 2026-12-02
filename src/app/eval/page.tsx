@@ -98,7 +98,10 @@ export default function EvalPage() {
               footnote={<p>Prices per million tokens are in <code className="font-mono">src/lib/pricing.ts</code>, taken from the Anthropic docs. Seconds per contract include any network stalls during a run.</p>}
             />
           )}
-          <p className="mt-4 max-w-2xl text-sm text-ink-muted">
+          <p className="mt-4 max-w-2xl text-sm text-ink-muted" data-eval-scope>
+            These numbers are for the contracts checklist only. Research papers, privacy policies and leases have not been measured.
+          </p>
+          <p className="mt-2 max-w-2xl text-sm text-ink-muted">
             {summary.contracts} contracts × {summary.questionsPerContract} questions is a small sample, so treat the percentages as rough. A case counts as a match when the answer says the clause is present and the lawyers labeled it present.
             {summary.quoteMatchRate !== null && ` Of the correct "found" answers, ${Math.round(summary.quoteMatchRate * 100)}% quoted the labeled clause.`} See <Link href="/how-it-works" className="text-verified-ink underline underline-offset-2">how it works</Link> for the full method.
           </p>

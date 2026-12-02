@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
 import type { ReviewListItem } from "@/lib/history-data";
-import { formatSavedDate } from "@/lib/saved-results";
+import { formatSavedDate } from "@/lib/saved-date";
 
 // The list of saved reviews, with rename and delete. Deleting removes the review, its answers
 // and its stored PDFs for good, and says so first.

@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { PageShell } from "@/components/site/PageShell";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { oneLine } from "@/lib/display";
-import { formatSavedDate } from "@/lib/saved-results";
+import { formatSavedDate } from "@/lib/saved-date";
 import { loadShared } from "@/lib/shared-data";
 
 // A shared review: read-only, on the server, with no sign-in. The address is the only key.

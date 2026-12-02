@@ -41,20 +41,24 @@ export const TEMPLATES: Checklist[] = [
   {
     id: "ml_papers",
     name: "ML research papers",
-    description: "Checks for data leakage in how a model was evaluated.",
+    description: "Screens a paper for its data, code, validation, evaluation, compute and limits.",
     items: [
+      { id: "dataset", question: "What data was used (name, source and size)?" },
+      { id: "data_available", question: "Is the data publicly available, or is there a data availability statement?", guidance: "Answer found only if the paper says where the data can be obtained or why it cannot be shared." },
+      { id: "code_available", question: "Is the code or a trained model released, and where?", guidance: "Answer found only if the paper says the code or model is available, not just that a method was implemented." },
       {
         id: "split_unit",
-        question: "Were train and test data split by subject or patient, or by sample, segment, or window?",
-        guidance: "Only answer found if the paper states the split unit. A random split of segments counts as by segment.",
+        question: "How were the data split into train, validation and test sets, and by what unit (subject, group, time or random sample)?",
+        guidance: "Only answer found if the paper states the split. A random split of segments counts as by segment.",
       },
-      {
-        id: "preprocessing_before_split",
-        question: "Was scaling, feature selection, or oversampling done before the train/test split?",
-      },
+      { id: "preprocessing_before_split", question: "Was scaling, feature selection, or oversampling done before the train/test split?" },
+      { id: "hyperparameter_selection", question: "How were hyperparameters chosen, and on which data?", guidance: "Look for tuning on a validation set versus on the test set." },
       { id: "cross_validation", question: "What cross-validation scheme was used?" },
       { id: "external_validation", question: "Was the model tested on an external or independent dataset?" },
-      { id: "dataset", question: "What dataset was used, and how many subjects or patients does it include?" },
+      { id: "evaluation", question: "Which metrics and baselines were used to evaluate the method?" },
+      { id: "variability", question: "Does the paper report variability across runs, such as several random seeds, standard deviations or confidence intervals?" },
+      { id: "compute", question: "What hardware and training time or compute budget does the paper report?" },
+      { id: "limitations", question: "Does the paper state its own limitations, and what are they?" },
     ],
   },
   {

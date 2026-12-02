@@ -22,7 +22,9 @@ import { ReplayButton } from "./ReplayPanel";
 import { MoreMenu } from "./MoreMenu";
 import { ShareDialog } from "./ShareDialog";
 import { Button } from "@/components/ui/Button";
-import { formatSavedDate } from "@/lib/saved-results";
+import { formatSavedDate } from "@/lib/saved-date";
+import { creditFor } from "@/lib/samples";
+import { SampleCreditLine } from "./SampleCreditLine";
 import type { ViewOptions } from "./useViewOptions";
 import { formatMs } from "@/lib/stage-timings";
 import { formatCost } from "@/lib/run-status";
@@ -229,6 +231,7 @@ export function ResultsSection({
               {session.mock ? "Mock run" : "Run"} · {formatMs(activeDone.timings.totalMs)} · {session.mock ? "no cost" : formatCost(activeDone.review.usage.costUsd)}
             </p>
           )}
+          {activeName && creditFor(activeName) && <SampleCreditLine credit={creditFor(activeName)!} className="mt-1.5" />}
           {options.showTimings && (
             <div className="mt-2">
               <StageReadout timings={activeDone.timings} usage={activeDone.review.usage} mock={session.mock} />

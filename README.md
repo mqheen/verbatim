@@ -19,11 +19,11 @@ Works on any PDF with a text layer, such as a contract or a research paper. It s
 
 ## What you can do
 
-- Try a sample contract or privacy policy in one click, or review your own PDFs, several at a time.
+- Try a sample research paper, contract or privacy policy in one click, or review your own PDFs, several at a time. The paper sample is a real, openly licensed arXiv paper, and the other two are fictional.
 - See each answer next to its exact quote and page number, with the quote highlighted on the page.
 - Read the verdict on every answer: verified, not in the document, or thrown out because no real quote backed it up. The three counts at the top also work as filters.
 - Ask a new question at any time. Only the new question is sent to the model, and it is asked of every document.
-- Start from a template or write your own checklist, then save it, import or export it, or share it as a link.
+- Start from a template or write your own checklist, then save it, import or export it, or share it as a link. The research paper template screens a paper for its data, code, validation, evaluation, compute and limitations.
 - Put two to four documents side by side. Words that are missing from the other documents' quotes are underlined, and the view never says which answer is better.
 - Export the results as CSV, JSON, or a printable report.
 - Sign in with Google, where the site has accounts turned on, to keep your reviews, reopen them later with the PDF, share a read-only link you can revoke, and download or delete your data from Settings.
@@ -84,7 +84,7 @@ Forty contracts is a small sample, so treat these numbers as rough. The Accuracy
 
 - Scanned PDFs with no text layer can't be reviewed. The app says so and does not guess.
 - By default a file can be up to 20 MB and 60 pages, and a signed-in account can review 10 documents a day. These are settings, and there is a hard cap of 1,500,000 characters of text per document.
-- The evaluation covers 12 clause types on 40 contracts. It says little about other document types or other questions.
+- The evaluation covers 12 clause types on 40 contracts, and nothing else. Research papers, privacy policies and leases have not been measured, so the numbers above say nothing about them.
 - A verified quote proves the quote is in the document, not that the answer is right. Most errors are judgment calls about whether a real passage answers the question, so read the quote.
 
 ## Run it locally
@@ -97,7 +97,7 @@ cp .env.example .env.local   # then add your ANTHROPIC_API_KEY
 npm run dev
 ```
 
-Open http://localhost:3000 and try the PDFs in `samples/` (fictional documents made for the demo).
+Open http://localhost:3000 and try the PDFs in `samples/`. The contract and the privacy policy are fictional documents made for the demo. The research paper is a real one under an open license, credited in [`samples/CREDITS.md`](samples/CREDITS.md).
 
 To try the interface without an API key, set `VERBATIM_MOCK=1` in `.env.local`. Mock answers come from a keyword matcher, not Claude, and one is invented on purpose so you can see the check reject it.
 

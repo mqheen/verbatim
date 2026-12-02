@@ -9,6 +9,8 @@ import raw from "./saved-results.json";
 // different checklist.
 
 export interface SavedEntry {
+  generatedAt?: string; // when this entry was made, if later than the file's date
+  model?: string; // the model that made it, if different from the file's
   templateId: string;
   items: { id: string; question: string }[];
   review: DocumentReview;
@@ -30,11 +32,4 @@ export function findSaved(data: SavedResults, file: string, items: ChecklistItem
   return e.items.every((it, i) => it.id === items[i].id && it.question === items[i].question) ? e : null;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-// "2026-11-28T22:05:19.304Z" becomes "28 Nov 2026" (the UTC date, so it reads the same everywhere).
-export function formatSavedDate(iso: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  if (!m) return iso;
-  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1] ?? m[2]} ${m[1]}`;
-}
+export { formatSavedDate } from "./saved-date";

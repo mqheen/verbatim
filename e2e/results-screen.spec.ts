@@ -160,9 +160,9 @@ for (const [w, h, label] of [[1440, 900, "1440"], [390, 844, "390"]] as const) {
     await expect(rows(page)).toHaveCount(12);
     await expect(page.getByText(/No answers match/)).toHaveCount(0);
     await expect(page.locator("[data-checklist-changed]:visible")).toContainText("not the one these answers were made with");
-    // The five new questions are offered as unanswered, in words that fit on screen.
+    // The twelve new questions are offered as unanswered, in words that fit on screen.
     const ask = page.locator("[data-ask-pending]:visible");
-    await expect(ask).toContainText("5 questions in the checklist have no answer yet");
+    await expect(ask).toContainText("12 questions in the checklist have no answer yet");
     const fits = await ask.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { clipped: el.scrollWidth > el.clientWidth + 1, inside: r.left >= 0 && r.right <= window.innerWidth + 0.5 };
